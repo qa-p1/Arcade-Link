@@ -15,6 +15,8 @@ and versions follow [Semantic Versioning](https://semver.org/).
   `live` actions, all asked at once, within the caller's budget; apps that aren't running are skipped, never
   started), `devices` (Arcade Clipboard's other devices, for "Send to my devices") and `ping` (remembered per
   browser, so Arcade Tools can show "Connected").
+- `arcade-helper`'s `offers` answers carry each action's `effects`, so the extension lists the devices under an
+  action that sends to them (`sends-to-device`) without knowing which app it is.
 - `arcade-helper status` lists every browser installed for the user (`browserList`: name, family, whether the host
   file reaches it, and its last ping).
 
