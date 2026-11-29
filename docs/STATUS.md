@@ -1,5 +1,20 @@
 # Arcade Link status
 
+## 2026-11-29: 1.1.3 (Zen's folder, quick answers, devices, Connected)
+
+- 1.1.3 is #94 and #95, tagged on e285dbc after its post-merge CI, Ecosystem e2e, the real-apps Ecosystem e2e
+  (`real_apps=true`, run 46237350724; the first commit's run 46236463001 passed too) and the Desktop harness (run
+  46238399877).
+- Zen: probed on the owner's Zen 1.23.4b (AUR tarball) with a throwaway Zen, a fake home and probe hosts in every
+  candidate folder: Gecko reads the per-user host file only from `~/.mozilla/native-messaging-hosts`, also with its
+  profiles in `~/.config/zen` or `~/.config/mozilla`. The helper writes there whenever Zen or Firefox (old or XDG
+  profile folder) is installed; the `~/.zen` file is gone. macOS (`~/Library/Application Support/Mozilla`) and
+  Windows (`HKCU\Software\Mozilla`, Zen's vendor is Mozilla) are unchanged, to be confirmed on the owner's PCs.
+- The extension's requests: `answer` (running apps' `live` actions, all asked at once, best-ranked within the
+  budget; apps that aren't running are not started), `devices` (Arcade Clipboard), `ping` (per browser, for Tools'
+  Connected), and `offers` answers carry `effects`. `arcade-helper status` adds `browserList`.
+- CI: the Qt download stops after 10 minutes and is tried once more (ci.yml, e2e.yml).
+
 ## 2026-11-24: 1.1.2 (the helper for the browser extension)
 
 - 1.1.2 is #90: the helper runs an action that takes no input (Box's password generator, timer, IP…) once when

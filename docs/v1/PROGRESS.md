@@ -2,6 +2,19 @@
 
 Detail for `qa-p1/Arcade-catalog` › `dev/v1/PROGRESS.md`. Newest first.
 
+## 2026-11-29 (1.1.3)
+
+**v1.1.3 tagged** on e285dbc (#94, #95), from the owner's computer (stage 5 of `dev/everywhere/PLAN.md`). The Zen
+probe (LOCAL-PROMPTS B) showed Gecko reads only `~/.mozilla/native-messaging-hosts`, so the helper writes there for
+Zen and XDG-profile Firefox (`browsers.rs` tests: Zen in `~/.config/zen` or `~/.zen`, Firefox in
+`~/.config/mozilla/firefox`, both sharing one file, a `~/.mozilla` holding only another app's hosts isn't Firefox).
+Cards gain `live`; the helper answers `answer`, `devices` and `ping` (`tests/browser.rs` against real Link servers:
+the quick answer in under 150 ms, a slow higher-ranked action doesn't hold it up, devices from a stand-in Clipboard,
+pings per browser), and lists installed browsers with their last ping in `status`. Runs before the tag: CI and
+Ecosystem e2e on the merge, real-apps Ecosystem e2e
+[46237350724](https://github.com/qa-p1/Arcade-Link/actions/runs/46237350724), Desktop harness
+[46238399877](https://github.com/qa-p1/Arcade-Link/actions/runs/46238399877). Arcade Tools 1.1.4 ships it.
+
 ## 2026-11-22 (1.1.0)
 
 **v1.0.15 tagged** on 09d52ee. **1.1.0 prepared**: the first release of "Arcade everywhere" (Arcade-catalog
