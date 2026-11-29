@@ -12,6 +12,9 @@
 //! | `cancel`, `dismiss` | `{job}` → `{}` |
 //! | `prefs.get` / `prefs.set` | `{}` / `{prefs}` → the preferences |
 //! | `install` | `{app}` → `{via: "tools" \| "page", url?}` |
+//! | `ping` | `{browser, version}` → `{helper}`; recorded for Arcade Tools' "Connected" ([`crate::connections`]) |
+//! | `devices` | `{}` → `{installed, running, devices:[{name, platform, online}]}` from Arcade Clipboard |
+//! | `answer` | `{text, budgetMs?}` → `{answer?, app?, ref?}`: the first quick answer of a running app's `live` action |
 //!
 //! A `BrowserItem` is `{type, text?}` (text, links, pages), `{type, path}` (a finished download) or
 //! `{type, name, data}` (base64 bytes the extension fetched, such as an image on the page).
@@ -47,6 +50,13 @@ pub struct BrowserItem {
     pub data: Option<String>,
     pub hints: Vec<String>,
 }
+
+const CLIPBOARD_ID: &str = "arcade.clipboard";
+const DEVICES_ACTION: &str = "clipboard.devices";
+/// How long `answer` waits by default: the extension's 150 ms budget less the messaging around it.
+const DEFAULT_ANSWER_BUDGET_MS: u64 = 120;
+/// The longest selection, and the longest answer, a quick answer is for.
+const MAX_ANSWER_TEXT: usize = 120;
 
 /// The largest file the extension may hand over as bytes.
 pub const MAX_DATA: usize = 48 * 1024 * 1024;
@@ -150,8 +160,120 @@ impl Bridge {
                     Err(_) => Ok(json!({"via": "page", "url": catalog.releases_url(&app)})),
                 }
             }
+            "ping" => {
+                let family = self.caller.browser();
+                let connection = crate::connections::Connection {
+                    browser: crate::connections::browser_name(&s("browser"), family),
+                    family: family.into(),
+                    extension: s("version").chars().filter(|c| c.is_ascii_alphanumeric() || ".-+".contains(*c)).take(32).collect(),
+                    at: crate::connections::now(),
+                };
+                crate::connections::record(&self.locations, connection).map_err(|e| bad(&e.to_string()))?;
+                Ok(json!({"helper": env!("CARGO_PKG_VERSION")}))
+            }
+            "devices" => Ok(self.devices(&registry)),
+            "answer" => {
+                let budget = Duration::from_millis(params.get("budgetMs").and_then(Value::as_u64).unwrap_or(DEFAULT_ANSWER_BUDGET_MS).clamp(20, 1000));
+                Ok(self.answer(&registry, &s("text"), budget))
+            }
             _ => Err(("unsupported".into(), format!("unknown method {method}"))),
         }
+    }
+
+    fn me() -> arcade_link::wire::PeerInfo {
+        arcade_link::wire::PeerInfo { id: ids::HELPER_ID.into(), version: env!("CARGO_PKG_VERSION").into() }
+    }
+
+    /// Arcade Clipboard's other devices (`clipboard.devices`), when it is installed and running. Never starts it: a
+    /// menu must not wait for an app to start.
+    fn devices(&self, registry: &Registry) -> Value {
+        let Some(card) = registry.get(CLIPBOARD_ID).filter(|m| m.settings.link_enabled) else {
+            return json!({"installed": false, "running": false, "devices": []});
+        };
+        if card.action(DEVICES_ACTION).is_none() {
+            return json!({"installed": true, "running": false, "devices": []});
+        }
+        let timeout = Duration::from_millis(800);
+        let listed = arcade_link::client::Client::connect_with(&self.locations, CLIPBOARD_ID, &Self::me(), timeout).and_then(|mut c| {
+            c.set_timeout(timeout)?;
+            c.invoke(&arcade_link::wire::InvokeRequest::new(DEVICES_ACTION, "browser"), &mut |_| {}, None)
+        });
+        match listed {
+            Ok(result) => {
+                let rows = result.outputs.iter().find_map(|o| o.data.clone()).and_then(|d| d.as_array().cloned()).unwrap_or_default();
+                let devices: Vec<Value> = rows
+                    .iter()
+                    .filter_map(|d| {
+                        let name = d.get("name")?.as_str()?.chars().take(60).collect::<String>();
+                        Some(json!({"name": name, "platform": d.get("platform").and_then(Value::as_str).unwrap_or("device"), "online": d.get("online").and_then(Value::as_bool).unwrap_or(false)}))
+                    })
+                    .collect();
+                json!({"installed": true, "running": true, "devices": devices})
+            }
+            Err(_) => json!({"installed": true, "running": false, "devices": []}),
+        }
+    }
+
+    /// The first quick answer for `text` from a running app's `live` action (SPEC §3), within `budget`. Apps that
+    /// aren't running are skipped, never started.
+    fn answer(&self, registry: &Registry, text: &str, budget: Duration) -> Value {
+        let text = text.trim();
+        if text.is_empty() || text.chars().count() > MAX_ANSWER_TEXT || text.contains('\n') {
+            return json!({});
+        }
+        let started = std::time::Instant::now();
+        let mut candidates: Vec<(String, String, u8)> = registry
+            .apps()
+            .iter()
+            .filter(|m| m.settings.link_enabled && m.id != ids::HELPER_ID)
+            .flat_map(|m| m.actions.iter().filter(|a| a.available && a.is_live()).map(move |a| (m.id.clone(), a.id.clone(), a.rank_for("text/plain"))))
+            .collect();
+        candidates.sort_by_key(|(_, _, rank)| std::cmp::Reverse(*rank));
+        // Every live action is asked at once; the best-ranked answer that arrives within the budget wins, so a slow
+        // app never holds up a quick one.
+        let (tx, rx) = std::sync::mpsc::channel();
+        for (index, (app, action, _)) in candidates.iter().cloned().enumerate() {
+            let (tx, locations, text) = (tx.clone(), self.locations.clone(), text.to_string());
+            std::thread::spawn(move || {
+                let asked = arcade_link::client::Client::connect_with(&locations, &app, &Self::me(), budget).and_then(|mut c| {
+                    c.set_timeout(budget)?;
+                    let mut request = arcade_link::wire::InvokeRequest::new(&action, "browser").input(Content::plain(text));
+                    request.context.interactive = false;
+                    request.context.reason = "live-answer".into();
+                    c.invoke(&request, &mut |_| {}, None)
+                });
+                let answer = asked.ok().and_then(|r| r.message).map(|m| m.trim().to_string()).filter(|m| !m.is_empty() && !m.contains('\n'));
+                tx.send((index, answer)).ok();
+            });
+        }
+        drop(tx);
+        let mut answers: Vec<Option<Option<String>>> = vec![None; candidates.len()];
+        while let Some(left) = budget.checked_sub(started.elapsed()).filter(|d| !d.is_zero()) {
+            match rx.recv_timeout(left) {
+                Ok((index, answer)) => answers[index] = Some(answer),
+                Err(_) => break,
+            }
+            // Done once the best-ranked action still able to answer has answered.
+            if let Some(index) = answers.iter().position(|a| !matches!(a, Some(None))) {
+                if let Some(Some(answer)) = &answers[index] {
+                    let (app, action, _) = &candidates[index];
+                    let answer: String = answer.chars().take(MAX_ANSWER_TEXT).collect();
+                    return json!({"answer": answer, "app": app, "ref": format!("{app}/{action}")});
+                }
+            } else {
+                break;
+            }
+        }
+        // Out of time: the best answer that did arrive.
+        answers
+            .iter()
+            .enumerate()
+            .find_map(|(i, a)| a.clone().flatten().map(|answer| (i, answer)))
+            .map(|(i, answer)| {
+                let (app, action, _) = &candidates[i];
+                json!({"answer": answer.chars().take(MAX_ANSWER_TEXT).collect::<String>(), "app": app, "ref": format!("{app}/{action}")})
+            })
+            .unwrap_or_else(|| json!({}))
     }
 
     /// The browser's items as Link inputs. Bytes go to a handoff file the helper owns (removed with stale handoff

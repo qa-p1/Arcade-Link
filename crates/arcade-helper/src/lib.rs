@@ -4,6 +4,7 @@
 pub mod bridge;
 pub mod cli;
 pub mod client;
+pub mod connections;
 pub mod ids;
 pub mod integrations;
 pub mod jobs;

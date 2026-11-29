@@ -118,8 +118,22 @@ jobs:
         if: matrix.app == 'arcade.box' || matrix.app == 'arcade.look'
         with:
           node-version: 24
-      - uses: jurplel/install-qt-action@v4
+      # It takes under a minute; a stalled mirror download once held a job for 1h46m, so cap it and try once
+      # more (as Arcade-Shelf does).
+      - name: Install Qt
+        id: qt
         if: matrix.app == 'arcade.wheel' || matrix.app == 'arcade.shelf'
+        uses: jurplel/install-qt-action@v4
+        timeout-minutes: 10
+        continue-on-error: true
+        with:
+          version: '6.8.3'
+          modules: qtshadertools qtimageformats
+          cache: true
+      - name: Install Qt (second try)
+        if: steps.qt.outcome == 'failure'
+        uses: jurplel/install-qt-action@v4
+        timeout-minutes: 10
         with:
           version: '6.8.3'
           modules: qtshadertools qtimageformats
@@ -189,8 +203,22 @@ jobs:
         with:
           pattern: dev-build-*
           path: target/dev-builds
-      - uses: jurplel/install-qt-action@v4
+      # It takes under a minute; a stalled mirror download once held a job for 1h46m, so cap it and try once
+      # more (as Arcade-Shelf does).
+      - name: Install Qt
+        id: qt
         if: matrix.group == 'install'
+        uses: jurplel/install-qt-action@v4
+        timeout-minutes: 10
+        continue-on-error: true
+        with:
+          version: '6.8.3'
+          modules: qtshadertools qtimageformats
+          cache: true
+      - name: Install Qt (second try)
+        if: steps.qt.outcome == 'failure'
+        uses: jurplel/install-qt-action@v4
+        timeout-minutes: 10
         with:
           version: '6.8.3'
           modules: qtshadertools qtimageformats
