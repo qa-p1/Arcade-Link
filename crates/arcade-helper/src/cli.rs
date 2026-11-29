@@ -181,8 +181,14 @@ pub fn main() {
         Some("status") => {
             let me = PeerInfo { id: format!("{}.cli", ids::HELPER_ID), version: VERSION.into() };
             let running = arcade_link::client::probe(&locations, ids::HELPER_ID, &me).map(|p| p.version);
-            let reach = integrations::State::load(&resident::state_path(&locations)).reach();
-            println!("{}", serde_json::json!({"version": VERSION, "running": running, "fileManagers": reach.file_managers, "browsers": reach.browsers}));
+            let state = integrations::State::load(&resident::state_path(&locations));
+            let reach = state.reach();
+            let browsers = browser_rows(&state, &crate::connections::load(&locations));
+            let names: Vec<&str> = browsers.iter().filter(|b| b["reached"] == true).filter_map(|b| b["name"].as_str()).collect();
+            println!(
+                "{}",
+                serde_json::json!({"version": VERSION, "running": running, "fileManagers": reach.file_managers, "browsers": names, "browserList": browsers})
+            );
         }
         Some("quit") => std::process::exit(quit(&locations, args.get(1).map(String::as_str) == Some("--force"))),
         Some("offers") => {
@@ -223,4 +229,20 @@ pub fn main() {
     }
     // Give a detached child (a started resident) a moment before the menu's process ends.
     std::thread::sleep(Duration::from_millis(10));
+}
+
+/// One row per browser installed for this user (Arcade Tools' Everywhere page): its name, family, whether the
+/// helper's host file reaches it, and the extension's last ping from it (`connected`), if any.
+pub fn browser_rows(state: &integrations::State, connections: &[crate::connections::Connection]) -> Vec<serde_json::Value> {
+    let os = arcade_link::paths::current_platform();
+    let file = format!("{}.json", ids::HOST_NAME);
+    integrations::browsers::found(os, &Home::discover())
+        .iter()
+        .map(|b| {
+            let reached = if os == "windows" { !state.registry_roots.is_empty() } else { state.files.contains(&b.hosts.join(&file)) };
+            let connected =
+                connections.iter().find(|c| c.browser.eq_ignore_ascii_case(b.name)).map(|c| serde_json::json!({"at": c.at, "extension": c.extension}));
+            serde_json::json!({"name": b.name, "family": if b.chromium { "chromium" } else { "firefox" }, "reached": reached, "connected": connected})
+        })
+        .collect()
 }

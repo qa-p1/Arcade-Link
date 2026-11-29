@@ -343,6 +343,11 @@ pub struct Action {
     /// Where results go by default ([`output`]).
     #[serde(default, deserialize_with = "lenient", skip_serializing_if = "Option::is_none")]
     pub output: Option<String>,
+    /// Link 1.1.3: a quick answer on short text ("5 mi" → "5 mi = 8.05 km"). It answers in well under 100 ms with a
+    /// one-line `message`, or fails when the text isn't for it, so a caller may run it while a menu opens
+    /// ([`Action::is_live`]).
+    #[serde(default, deserialize_with = "lenient", skip_serializing_if = "std::ops::Not::not")]
+    pub live: bool,
 }
 
 /// Reads a Link 1.1 field, or its default when the value has the wrong shape: an app's mistake in an optional field
@@ -524,6 +529,12 @@ impl Action {
         self.one_click && !self.interactive && !self.effects.iter().any(|e| NOT_ONE_CLICK.contains(&e.as_str()))
     }
 
+    /// Whether a caller may run the action as a quick answer while a menu opens: it sets `live`, takes text, is not
+    /// interactive, and has no effects (nothing is written, sent or run).
+    pub fn is_live(&self) -> bool {
+        self.live && !self.interactive && self.effects.is_empty() && self.accepts.iter().any(|a| content::type_matches(a, "text/plain"))
+    }
+
     /// How strongly the app suggests the action for a value of type `kind` (0–100): the highest `rank` whose pattern
     /// takes `kind`; for cards without `rank`, 60 when `featuredFor` takes it, else 0.
     pub fn rank_for(&self, kind: &str) -> u8 {
@@ -655,6 +666,20 @@ fn appimage_for(exe: &Path) -> Option<String> {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn live_needs_text_no_window_and_no_effects() {
+        let a = |v: serde_json::Value| -> Action { serde_json::from_value(v).unwrap() };
+        assert!(a(serde_json::json!({"id": "u", "title": "Units", "accepts": ["text/plain"], "live": true})).is_live());
+        assert!(a(serde_json::json!({"id": "u", "title": "Units", "accepts": ["text/*"], "live": true})).is_live());
+        assert!(!a(serde_json::json!({"id": "u", "title": "Units", "accepts": ["text/plain"]})).is_live());
+        assert!(!a(serde_json::json!({"id": "u", "title": "Units", "accepts": ["file/image"], "live": true})).is_live());
+        assert!(!a(serde_json::json!({"id": "u", "title": "Units", "accepts": ["text/plain"], "live": true, "interactive": true})).is_live());
+        assert!(!a(serde_json::json!({"id": "u", "title": "Units", "accepts": ["text/plain"], "live": true, "effects": ["writes-files"]})).is_live());
+        // Malformed reads as absent, and an action without it writes no `live`.
+        assert!(!a(serde_json::json!({"id": "u", "title": "Units", "accepts": ["text/plain"], "live": "yes"})).is_live());
+        assert!(serde_json::to_value(Action::new("u", "Units", "convert")).unwrap().get("live").is_none());
+    }
+
     use super::*;
 
     #[cfg(target_os = "linux")]

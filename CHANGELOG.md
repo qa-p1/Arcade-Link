@@ -5,6 +5,29 @@ and versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.1.3] — 2026-11-29
+
+### Added
+- Cards: `live` on an action marks a quick answer on short text ("5 mi" → "5 mi = 8.05 km"), answered in well under
+  100 ms with a one-line message (SPEC §3). `Action::is_live` checks it takes text, isn't interactive and has no
+  effects.
+- `arcade-helper` answers three more browser requests: `answer` (the best-ranked quick answer from a running app's
+  `live` actions, all asked at once, within the caller's budget; apps that aren't running are skipped, never
+  started), `devices` (Arcade Clipboard's other devices, for "Send to my devices") and `ping` (remembered per
+  browser, so Arcade Tools can show "Connected").
+- `arcade-helper status` lists every browser installed for the user (`browserList`: name, family, whether the host
+  file reaches it, and its last ping).
+
+### Fixed
+- Zen and Firefox: the host file goes to `~/.mozilla/native-messaging-hosts`, the only per-user folder Gecko reads
+  (tested on Zen 1.23.4b), whenever Zen (`~/.config/zen` or `~/.zen`) or Firefox (`~/.mozilla/firefox` or the newer
+  `~/.config/mozilla/firefox`) is installed. Before, nothing was written for Zen without Firefox, or for a Firefox
+  whose profiles are in `~/.config/mozilla`, and a file in `~/.zen` was never read. It is removed on the next
+  refresh.
+
+### Changed
+- CI: the Qt download step stops after 10 minutes and is tried once more (a stalled mirror held a job for 1h46m).
+
 ## [1.1.2] — 2026-11-24
 
 ### Fixed

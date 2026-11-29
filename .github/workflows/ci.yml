@@ -190,7 +190,20 @@ jobs:
         os: [ubuntu-24.04, windows-latest, macos-latest]
     steps:
       - uses: actions/checkout@v7
-      - uses: jurplel/install-qt-action@v4
+      # It takes under a minute; a stalled mirror download once held a job for 1h46m, so cap it and try once
+      # more (as Arcade-Shelf does).
+      - name: Install Qt
+        id: qt
+        uses: jurplel/install-qt-action@v4
+        timeout-minutes: 10
+        continue-on-error: true
+        with:
+          version: '6.8.*'
+          cache: true
+      - name: Install Qt (second try)
+        if: steps.qt.outcome == 'failure'
+        uses: jurplel/install-qt-action@v4
+        timeout-minutes: 10
         with:
           version: '6.8.*'
           cache: true

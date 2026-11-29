@@ -129,7 +129,6 @@ fn browser_name(place: &str) -> Option<&'static str> {
         ("edge", "Edge"),
         ("vivaldi", "Vivaldi"),
         ("librewolf", "LibreWolf"),
-        (".zen/", "Zen"),
         ("mozilla", "Firefox"),
     ]
     .iter()
@@ -323,7 +322,6 @@ mod tests {
                 "/h/.local/share/kio/servicemenus/dev.arcade.helper.desktop",
                 "/h/.local/share/nemo/actions/dev.arcade.helper.nemo_action",
                 "/h/.config/google-chrome/NativeMessagingHosts/dev.arcade.helper.json",
-                "/h/.zen/native-messaging-hosts/dev.arcade.helper.json",
                 "/h/.mozilla/native-messaging-hosts/dev.arcade.helper.json",
                 "/h/Library/Application Support/BraveSoftware/Brave-Browser/NativeMessagingHosts/dev.arcade.helper.json",
                 "/h/Library/Services/dev.arcade.helper.workflow/Contents/Info.plist",
@@ -336,7 +334,7 @@ mod tests {
         };
         let reach = state.reach();
         assert_eq!(reach.file_managers, ["Open With (every file manager)", "Files (Nautilus)", "Caja", "Dolphin", "Nemo", "Finder", "Thunar", "File Explorer"]);
-        assert_eq!(reach.browsers, ["Chrome", "Zen", "Firefox", "Brave", "Edge"]);
+        assert_eq!(reach.browsers, ["Chrome", "Firefox", "Brave", "Edge"]);
         assert_eq!(State::default().reach(), Reach::default());
     }
 }

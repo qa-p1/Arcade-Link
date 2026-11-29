@@ -122,6 +122,7 @@ IDs, which never change.
 | `maxItems` | int | — | Link 1.1: most inputs per run; callers disable the entry above it, with the reason |
 | `requires` | [string] | [] | Link 1.1: `engine:<name>` or `app:<arcade-id>` it needs; callers offer the install |
 | `output` | string | — | Link 1.1: where results go by default: `beside` (next to the input, never overwriting), `downloads`, `ask`, `none` |
+| `live` | bool | false | Link 1.1.3: a quick answer on short text (below) |
 
 **Link 1.1 action fields.** Every one is optional, and an app writes only the
 ones it uses, so older cards are unchanged. A reader treats a malformed value
@@ -137,6 +138,13 @@ Apps built on Link 1.0 ignore them.
   whose kind the pattern takes or refines (`file/svg` reaches
   `browser-image`); `screen/*` → screen; always `palette`. Unknown surface
   names are ignored.
+- *Live*: an action with `live` answers short text ("5 mi", "12 USD", "2+2")
+  in well under 100 ms with a one-line `message` ("5 mi = 8.05 km"), or fails
+  when the text isn't for it. A caller may run it while a menu opens, such as
+  the browser's menu on selected text, and shows the message as the entry's
+  title. Callers run only `live` actions that take `text/plain`, are not
+  `interactive` and have no effects, and give up after their own budget
+  (the browser extension's is 150 ms).
 - *One click*: an action runs from a menu with its form's defaults only when
   it sets `oneClick`, is not `interactive`, and has none of the effects
   `overwrites-files`, `deletes-files`, `uploads-content`, `executes-commands`.
