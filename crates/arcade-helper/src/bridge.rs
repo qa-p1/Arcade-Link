@@ -5,7 +5,7 @@
 //! | method | params → result |
 //! |---|---|
 //! | `hello` | `{}` → `{helper, browser, apps:[{id, name, installed, releases}]}` |
-//! | `offers` | `{surface, items:[{type, size?, hints?}]}` → `{offers:[Offer + appName]}` |
+//! | `offers` | `{surface, items:[{type, size?, hints?}]}` → `{offers:[Offer + appName, ref, effects?]}` |
 //! | `form` | `{ref}` → `{title, app, options?}` |
 //! | `run` | `{ref, items:[BrowserItem], values?}` → `{job}` |
 //! | `jobs` | `{since, waitMs}` → `{revision, jobs}` |
@@ -104,6 +104,12 @@ impl Bridge {
                         let mut v = serde_json::to_value(&o).unwrap_or_default();
                         v["appName"] = json!(catalog.name(&o.app));
                         v["ref"] = json!(o.reference());
+                        // What it does beyond its result (`sends-to-device` gets the device list in the browser).
+                        let effects =
+                            registry.get(&o.app).and_then(|card| resident::action_of(card, &o.reference())).map(|a| a.effects.clone()).unwrap_or_default();
+                        if !effects.is_empty() {
+                            v["effects"] = json!(effects);
+                        }
                         v
                     })
                     .collect();
@@ -433,7 +439,11 @@ mod tests {
         let (root, l) = locations("offers");
         let exe = std::env::current_exe().unwrap();
         let mut m = Manifest::new("arcade.paint", "1.0.0", &exe.to_string_lossy());
-        m.actions = vec![serde_json::from_value(json!({"id": "paint.invert", "title": "Invert colors", "accepts": ["file/image"], "oneClick": true})).unwrap()];
+        m.actions = vec![
+            serde_json::from_value(json!({"id": "paint.invert", "title": "Invert colors", "accepts": ["file/image"], "oneClick": true})).unwrap(),
+            serde_json::from_value(json!({"id": "paint.send", "title": "Send to my devices", "accepts": ["text/plain"], "effects": ["sends-to-device"]}))
+                .unwrap(),
+        ];
         write_manifest(&l, &m).unwrap();
         let bridge = Bridge { locations: l, exe: "/nonexistent".into(), caller: chrome() };
         let out = talk(
@@ -445,13 +455,17 @@ mod tests {
                 json!({"id": 4, "method": "nope"}),
                 json!({"id": 5, "method": "install", "params": {"app": "evil.app"}}),
                 json!({"id": 6, "method": "install", "params": {"app": "arcade.box"}}),
+                json!({"id": 7, "method": "offers", "params": {"surface": "browser-selection", "items": [{"type": "text/plain"}]}}),
             ],
         );
-        assert_eq!(out.len(), 6, "{out:?}");
+        assert_eq!(out.len(), 7, "{out:?}");
+        let send = out[6]["result"]["offers"].as_array().unwrap().iter().find(|o| o["ref"] == "arcade.paint/paint.send").cloned().unwrap();
+        assert_eq!(send["effects"], json!(["sends-to-device"]));
         assert_eq!(out[0]["result"]["browser"], "chromium");
         let offers = out[1]["result"]["offers"].as_array().unwrap();
         assert_eq!(offers.len(), 1, "{offers:?}");
         assert_eq!((offers[0]["ref"].as_str(), offers[0]["title"].as_str()), (Some("arcade.paint/paint.invert"), Some("Invert colors")));
+        assert!(offers[0].get("effects").is_none(), "{:?}", offers[0]);
         assert_eq!((out[2]["result"]["title"].as_str(), out[2]["result"]["oneClick"].as_bool()), (Some("Invert colors"), Some(true)));
         assert_eq!(out[3]["error"]["code"], "unsupported");
         assert_eq!(out[4]["error"]["code"], "denied");
