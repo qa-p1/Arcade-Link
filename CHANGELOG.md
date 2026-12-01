@@ -5,6 +5,8 @@ and versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.1.4] — 2026-12-01
+
 ### Fixed
 
 - **Windows: no more console windows.** Every program Link starts (engines, curl, the helper, apps, log tools) now
