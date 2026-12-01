@@ -1,3 +1,4 @@
+#![allow(clippy::disallowed_methods)] // tests start programs directly; a console window does not matter there
 #![cfg(feature = "release")]
 
 use std::io;

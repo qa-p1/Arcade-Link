@@ -1,3 +1,4 @@
+#![allow(clippy::disallowed_methods)] // tests start programs directly; a console window does not matter there
 //! `release-manifest` → `promote-manifest` → `verify-manifest`, as the release
 //! workflows run them.
 

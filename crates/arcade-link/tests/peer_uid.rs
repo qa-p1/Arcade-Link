@@ -1,3 +1,4 @@
+#![allow(clippy::disallowed_methods)] // tests start programs directly; a console window does not matter there
 //! Another user's process is dropped on accept, even if the socket's folder
 //! permissions were loosened. Needs root to act as another user: CI runs it
 //! with sudo and `ARCADE_REQUIRE_ROOT_TESTS=1`; elsewhere it skips.

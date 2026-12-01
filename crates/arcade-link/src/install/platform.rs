@@ -202,7 +202,7 @@ pub mod macos {
         if target.exists() {
             return Err(io::Error::new(io::ErrorKind::AlreadyExists, "bundle already exists"));
         }
-        let status = std::process::Command::new("/usr/bin/ditto").arg(bundle).arg(&target).status()?;
+        let status = crate::process::command("/usr/bin/ditto").arg(bundle).arg(&target).status()?;
         if !status.success() {
             return Err(io::Error::other("ditto failed"));
         }

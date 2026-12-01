@@ -1,3 +1,4 @@
+#![allow(clippy::disallowed_methods)] // tests start programs directly; a console window does not matter there
 //! The real helper program quits over the Link the way Arcade Tools asks it to before replacing it: at once, with
 //! its endpoint gone, so `quit_running` doesn't wait out its timeout on any OS.
 

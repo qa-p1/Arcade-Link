@@ -3,7 +3,7 @@
 
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
+use std::process::Stdio;
 use std::time::{Duration, Instant};
 
 use serde_json::{json, Value};
@@ -94,7 +94,7 @@ fn tempdir(name: &str) -> Result<PathBuf, String> {
 }
 
 fn extract_appimage(appimage: &Path, scratch: &Path) -> std::io::Result<PathBuf> {
-    let out = Command::new(appimage).arg("--appimage-extract").current_dir(scratch).stdout(Stdio::null()).stderr(Stdio::null()).status()?;
+    let out = arcade_link::process::command(appimage).arg("--appimage-extract").current_dir(scratch).stdout(Stdio::null()).stderr(Stdio::null()).status()?;
     let root = scratch.join("squashfs-root");
     if !out.success() || !root.is_dir() {
         return Err(std::io::Error::other("--appimage-extract failed"));
@@ -301,7 +301,7 @@ impl Isolated {
 
     fn run(&self, binary: &Path, args: &[&str]) -> Result<(i32, String, String), String> {
         let h = &self.home;
-        let mut c = Command::new(binary);
+        let mut c = arcade_link::process::command(binary);
         c.args(args)
             .env_clear()
             .env("PATH", std::env::var_os("PATH").unwrap_or_default())

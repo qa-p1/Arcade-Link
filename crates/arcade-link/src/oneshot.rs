@@ -3,7 +3,7 @@
 //! exits. It must not start any UI, tray, shortcut or listener (SPEC §4.4).
 
 use std::io::{Read, Write};
-use std::process::{Command, Stdio};
+use std::process::Stdio;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{mpsc, Arc, Condvar, Mutex};
 use std::time::Duration;
@@ -27,7 +27,7 @@ pub fn run(
     cancel: Option<&AtomicBool>,
 ) -> Result<InvokeResult, LinkError> {
     crate::childenv::release_mount_handles();
-    let mut command = Command::new(executable);
+    let mut command = crate::process::command(executable);
     let mut child = crate::childenv::detach_from_image(&mut command)
         .args(args)
         .stdin(Stdio::piped())

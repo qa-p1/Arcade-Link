@@ -1,3 +1,4 @@
+#![allow(clippy::disallowed_methods)] // tests start programs directly; a console window does not matter there
 use arcade_link::{Client, Locations, PeerInfo};
 use serde_json::{json, Value};
 use std::{

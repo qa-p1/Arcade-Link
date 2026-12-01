@@ -1,3 +1,4 @@
+#![allow(clippy::disallowed_methods)] // tests start programs directly; a console window does not matter there
 //! The menu entries the helper writes, launched the way each file manager launches them (Link SPEC §5.6; PLAN §5
 //! items 3 and 4). The entries point at a copy of this test program in a folder with awkward characters; started
 //! with `ARCADE_ARGV_RECORD` set, it only records its arguments, so each check sees exactly what the helper would get.

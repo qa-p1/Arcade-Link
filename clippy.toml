@@ -1,0 +1,5 @@
+# On Windows `Command::new` opens a console window for every console program a windowed app starts (and keeps it
+# while the program runs). Start programs with `arcade_link::process::command` instead.
+disallowed-methods = [
+  { path = "std::process::Command::new", reason = "use arcade_link::process::command, which never opens a console window on Windows" },
+]

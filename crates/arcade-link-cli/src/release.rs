@@ -2,7 +2,7 @@
 
 use std::io::Write;
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
+use std::process::Stdio;
 
 use arcade_link::release::{self, Channel, PublicKey, ReleaseManifest, SecretKey, MANIFEST_NAME, SIGNATURE_NAME, SIGNING_KEY_ENV};
 
@@ -145,8 +145,11 @@ pub fn keygen(args: &[String]) -> Result<(), String> {
         print!("{secret}");
     }
     for repo in &repos {
-        let mut child =
-            Command::new("gh").args(["secret", "set", SIGNING_KEY_ENV, "--repo", repo]).stdin(Stdio::piped()).spawn().map_err(|e| format!("gh: {e}"))?;
+        let mut child = arcade_link::process::command("gh")
+            .args(["secret", "set", SIGNING_KEY_ENV, "--repo", repo])
+            .stdin(Stdio::piped())
+            .spawn()
+            .map_err(|e| format!("gh: {e}"))?;
         child.stdin.take().expect("piped").write_all(secret.as_bytes()).map_err(|e| e.to_string())?;
         if !child.wait().map_err(|e| e.to_string())?.success() {
             return Err(format!("gh secret set failed for {repo}"));

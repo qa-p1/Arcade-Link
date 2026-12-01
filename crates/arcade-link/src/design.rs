@@ -252,7 +252,7 @@ pub fn inter_font_bytes() -> &'static [u8] {
 #[cfg(target_os = "linux")]
 pub fn linux_prefers_dark_without_portal() -> bool {
     let gsettings = |key: &str| {
-        let mut cmd = std::process::Command::new("gsettings");
+        let mut cmd = crate::process::command("gsettings");
         crate::childenv::sanitize(&mut cmd);
         cmd.args(["get", "org.gnome.desktop.interface", key])
             .stderr(std::process::Stdio::null())
