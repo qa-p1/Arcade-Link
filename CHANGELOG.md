@@ -10,6 +10,7 @@ and versions follow [Semantic Versioning](https://semver.org/).
 - **Windows: no more console windows.** Every program Link starts (engines, curl, the helper, apps, log tools) now
   starts without a console window. Before, each start of a console program flashed a window, and one that kept
   running kept its window open, so a busy app filled the screen with them.
+- curve25519-dalek 5.1.0 (RUSTSEC-2026-0620: wrong results from its AVX-512 backend, which only nightly builds use).
 
 ### Added
 
