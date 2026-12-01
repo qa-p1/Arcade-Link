@@ -322,7 +322,7 @@ mod tests {
         let (on_mount, elsewhere) = (open(&mount), open(&other));
         release_mount_handles();
         // What the child holds: the targets of the shell's own descriptors.
-        let listing = Command::new("sh").args(["-c", r#"for f in /proc/$$/fd/*; do readlink "$f"; done"#]).output().unwrap();
+        let listing = crate::process::command("sh").args(["-c", r#"for f in /proc/$$/fd/*; do readlink "$f"; done"#]).output().unwrap();
         let seen = String::from_utf8_lossy(&listing.stdout).into_owned();
         assert!(!seen.contains(mount.to_str().unwrap()), "the child inherited the mount handle:\n{seen}");
         assert!(seen.contains(other.to_str().unwrap()), "other handles are left alone:\n{seen}");
@@ -350,10 +350,10 @@ mod tests {
             String::from_utf8_lossy(&out.stdout).contains(inode.to_str().unwrap())
         };
         // A helper from this app's own image keeps the image mounted...
-        let own = held(&mut Command::new("sh"));
+        let own = held(&mut crate::process::command("sh"));
         // ...anything else must not.
-        let other = held(detach_from_image(&mut Command::new("sh")));
-        let sanitized = held(sanitize(&mut Command::new("sh")));
+        let other = held(detach_from_image(&mut crate::process::command("sh")));
+        let sanitized = held(sanitize(&mut crate::process::command("sh")));
         // SAFETY: closing the descriptors opened above.
         unsafe {
             libc::close(ends[0]);

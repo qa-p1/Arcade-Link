@@ -103,7 +103,7 @@ pub const RESTART_AFTER_ENV: &str = "ARCADE_RESTART_AFTER";
 /// never leaves the user without the app.
 pub fn spawn_successor(args: &[&str]) -> io::Result<()> {
     let program = crate::manifest::current_executable();
-    let mut cmd = Command::new(&program);
+    let mut cmd = crate::process::command(&program);
     crate::childenv::sanitize_for(&mut cmd, Path::new(&program)).args(args).env(RESTART_AFTER_ENV, std::process::id().to_string());
     spawn_reaped(&mut cmd).map(|_| ())
 }
@@ -549,7 +549,7 @@ pub fn relaunch_unpacked(app_id: &str, version: &str, wait: bool) -> Option<i32>
             eprintln!("arcade-link: running from the AppImage mount ({}: {e})", dir.display());
             return None;
         }
-        let mut cmd = Command::new(dir.join("AppRun"));
+        let mut cmd = crate::process::command(dir.join("AppRun"));
         cmd.args(std::env::args_os().skip(1));
         // This process's AppRun pointed GSETTINGS_SCHEMA_DIR, GIO_EXTRA_MODULES, XDG_DATA_DIRS and more into the mount,
         // which goes away as soon as this process exits. The copy's AppRun sets them again for the copy, but only

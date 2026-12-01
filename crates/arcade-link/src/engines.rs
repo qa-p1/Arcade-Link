@@ -10,7 +10,6 @@ use std::env;
 use std::fs;
 use std::io::Read;
 use std::path::{Path, PathBuf};
-use std::process::Command;
 
 use sha2::{Digest, Sha256};
 
@@ -119,7 +118,8 @@ pub fn download_tesseract() -> Result<Download, String> {
     if cfg!(target_os = "macos") {
         let brew = first_executable(&["/opt/homebrew/bin".into(), "/usr/local/bin".into()], "brew")
             .ok_or("Install Tesseract with Homebrew (`brew install tesseract`), then try again.")?;
-        let status = crate::childenv::sanitize(&mut Command::new(brew)).args(["install", "tesseract"]).status().map_err(|e| format!("Homebrew: {e}"))?;
+        let status =
+            crate::childenv::sanitize(&mut crate::process::command(brew)).args(["install", "tesseract"]).status().map_err(|e| format!("Homebrew: {e}"))?;
         if !status.success() {
             return Err("Homebrew could not install Tesseract".into());
         }
@@ -143,7 +143,7 @@ fn install_from(source: &Source, engines: &Path, work: &Path) -> Result<Download
         // The installer stays put until the user has finished with it.
         let setup = engines.join("tesseract-setup.exe");
         fs::rename(&file, &setup).map_err(|e| e.to_string())?;
-        crate::childenv::sanitize(&mut Command::new(&setup)).spawn().map_err(|e| format!("Cannot open the Tesseract installer: {e}"))?;
+        crate::childenv::sanitize(&mut crate::process::command(&setup)).spawn().map_err(|e| format!("Cannot open the Tesseract installer: {e}"))?;
         return Ok(Download::InstallerOpened);
     }
     #[cfg(unix)]
@@ -151,7 +151,7 @@ fn install_from(source: &Source, engines: &Path, work: &Path) -> Result<Download
         use std::os::unix::fs::PermissionsExt;
         fs::set_permissions(&file, fs::Permissions::from_mode(0o755)).map_err(|e| e.to_string())?;
         // Extracted once, so no FUSE is needed and nothing unpacks per run.
-        let out = crate::childenv::sanitize(&mut Command::new(&file))
+        let out = crate::childenv::sanitize(&mut crate::process::command(&file))
             .arg("--appimage-extract")
             .current_dir(work)
             .output()
@@ -168,7 +168,7 @@ fn install_from(source: &Source, engines: &Path, work: &Path) -> Result<Download
         let launcher = bin.join("tesseract");
         let _ = fs::remove_file(&launcher);
         std::os::unix::fs::symlink("../tesseract/AppRun", &launcher).map_err(|e| e.to_string())?;
-        let ok = crate::childenv::sanitize(&mut Command::new(&launcher)).arg("--version").output().is_ok_and(|o| o.status.success());
+        let ok = crate::childenv::sanitize(&mut crate::process::command(&launcher)).arg("--version").output().is_ok_and(|o| o.status.success());
         if !ok {
             return Err("The downloaded Tesseract does not run on this system".into());
         }
@@ -179,16 +179,11 @@ fn install_from(source: &Source, engines: &Path, work: &Path) -> Result<Download
 }
 
 fn fetch(url: &str, to: &Path) -> Result<(), String> {
-    let mut cmd = Command::new("curl");
+    let mut cmd = crate::process::command("curl");
     // The user's environment, not the calling app's AppImage libraries: from Arcade Tools' image the system curl
     // loaded Tools' older libnghttp2 and failed with "symbol lookup error" (Tools D37).
     crate::childenv::sanitize(&mut cmd);
     cmd.args(["-fsSL", "--proto", "=https", "--tlsv1.2", "--retry", "2", "--max-time", "900", "-o"]).arg(to).arg(url);
-    #[cfg(windows)]
-    {
-        use std::os::windows::process::CommandExt;
-        cmd.creation_flags(0x0800_0000); // CREATE_NO_WINDOW
-    }
     let out = cmd.output().map_err(|e| format!("Cannot run curl to download: {e}"))?;
     if out.status.success() {
         Ok(())
@@ -258,7 +253,7 @@ mod tests {
     fn downloads_tesseract() {
         assert!(env::var_os("ARCADE_HOME").is_some(), "set ARCADE_HOME to a scratch directory");
         match download_tesseract().unwrap() {
-            Download::Ready(path) => assert!(Command::new(path).arg("--list-langs").output().unwrap().status.success()),
+            Download::Ready(path) => assert!(crate::process::command(path).arg("--list-langs").output().unwrap().status.success()),
             Download::InstallerOpened => {}
         }
     }

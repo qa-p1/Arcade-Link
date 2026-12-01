@@ -1,3 +1,4 @@
+#![allow(clippy::disallowed_methods)] // tests start programs directly; a console window does not matter there
 #![cfg(feature = "install")]
 use arcade_link::install::*;
 #[cfg(target_os = "linux")]

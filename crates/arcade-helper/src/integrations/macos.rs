@@ -259,7 +259,7 @@ pub fn refresh() {
     {
         let pbs = Path::new("/System/Library/CoreServices/pbs");
         if pbs.exists() {
-            let _ = std::process::Command::new(pbs).arg("-update").stdout(std::process::Stdio::null()).stderr(std::process::Stdio::null()).status();
+            let _ = arcade_link::process::command(pbs).arg("-update").stdout(std::process::Stdio::null()).stderr(std::process::Stdio::null()).status();
         }
     }
 }

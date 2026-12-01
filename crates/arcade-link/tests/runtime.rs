@@ -1,3 +1,4 @@
+#![allow(clippy::disallowed_methods)] // tests start programs directly; a console window does not matter there
 //! The shared runtime contract (RT-1…RT-5), exercised in real processes: the
 //! test binary re-runs itself as the child where a test needs one.
 

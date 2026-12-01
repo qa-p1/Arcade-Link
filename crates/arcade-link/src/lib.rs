@@ -41,6 +41,7 @@ pub mod offers;
 pub mod oneshot;
 pub mod paths;
 pub mod presence;
+pub mod process;
 pub mod receipt;
 pub mod registry;
 #[cfg(feature = "release")]

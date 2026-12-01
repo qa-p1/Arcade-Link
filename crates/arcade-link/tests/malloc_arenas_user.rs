@@ -1,3 +1,4 @@
+#![allow(clippy::disallowed_methods)] // tests start programs directly; a console window does not matter there
 //! A user's own `MALLOC_ARENA_MAX` wins over `runtime::cap_malloc_arenas` and reaches every program. Its own file: it
 //! changes the process environment.
 #![cfg(all(target_os = "linux", target_env = "gnu"))]

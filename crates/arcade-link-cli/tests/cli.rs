@@ -1,3 +1,4 @@
+#![allow(clippy::disallowed_methods)] // tests start programs directly; a console window does not matter there
 //! The debug CLI and the mock peer, end to end, as separate processes.
 
 use std::path::{Path, PathBuf};

@@ -1,3 +1,4 @@
+#![allow(clippy::disallowed_methods)] // tests start programs directly; a console window does not matter there
 //! `runtime::cap_malloc_arenas` (Tools D18): the process and the WebKit processes it starts get `MALLOC_ARENA_MAX=2`;
 //! programs started through `childenv::sanitize` (other apps, installers) do not inherit it. Its own file: it changes
 //! the process environment.

@@ -1,3 +1,4 @@
+#![allow(clippy::disallowed_methods)] // tests start programs directly; a console window does not matter there
 use arcade_link::{
     accelerator::{self, Platform},
     manifest::{Docs, ManifestDocument, TrayHostSettings},

@@ -5,6 +5,20 @@ and versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.1.4] — 2026-12-01
+
+### Fixed
+
+- **Windows: no more console windows.** Every program Link starts (engines, curl, the helper, apps, log tools) now
+  starts without a console window. Before, each start of a console program flashed a window, and one that kept
+  running kept its window open, so a busy app filled the screen with them.
+- curve25519-dalek 5.1.0 (RUSTSEC-2026-0620: wrong results from its AVX-512 backend, which only nightly builds use).
+
+### Added
+
+- `arcade_link::process::command` and `hide_console`: start a program without a console window on Windows. Apps
+  should start every program with them; `clippy.toml` (copy it into each app) rejects `Command::new`.
+
 ## [1.1.3] — 2026-11-29
 
 ### Added

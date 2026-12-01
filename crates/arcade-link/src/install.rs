@@ -16,7 +16,6 @@ use serde::{Deserialize, Serialize};
 use std::{
     env, fs, io,
     path::{Path, PathBuf},
-    process::Command,
 };
 
 pub mod platform;
@@ -1229,8 +1228,8 @@ pub fn repair(environment: &Environment, app: &AppInfo, moved_to: Option<&Path>)
 
 #[cfg(target_os = "linux")]
 fn refresh_caches(environment: &Environment) {
-    let _ = Command::new("update-desktop-database").arg(environment.data.join("applications")).output();
-    let _ = Command::new("gtk-update-icon-cache").arg("-t").arg(environment.data.join("icons/hicolor")).output();
+    let _ = crate::process::command("update-desktop-database").arg(environment.data.join("applications")).output();
+    let _ = crate::process::command("gtk-update-icon-cache").arg("-t").arg(environment.data.join("icons/hicolor")).output();
 }
 
 pub struct UninstallOptions<'a> {
@@ -1443,7 +1442,7 @@ pub fn quit_running(locations: &crate::Locations, id: &str, timeout: std::time::
 /// old-process wait handshake.
 pub fn reexec(path: &Path, original_args: &[std::ffi::OsString]) -> io::Result<()> {
     crate::receipt::native_absolute(path)?;
-    let mut cmd = Command::new(path);
+    let mut cmd = crate::process::command(path);
     crate::childenv::sanitize(&mut cmd);
     cmd.args(original_args).env_remove("APPIMAGE").env_remove("APPDIR");
     #[cfg(unix)]

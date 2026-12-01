@@ -127,7 +127,7 @@ mod tests {
         let _ = fs::remove_dir_all(&dir);
         fs::create_dir_all(&dir).unwrap();
         fs::write(dir.join("app.log"), vec![b'x'; MAX_BYTES as usize + 1]).unwrap();
-        let status = std::process::Command::new(std::env::current_exe().unwrap())
+        let status = crate::process::command(std::env::current_exe().unwrap())
             .args(["--exact", "logs::tests::stderr_goes_to_a_rotated_log", "--nocapture"])
             .env("ARCADE_LOGS_CHILD", &dir)
             .stderr(std::process::Stdio::null())
@@ -149,7 +149,7 @@ mod tests {
             eprintln!("still on stderr");
             return;
         }
-        let output = std::process::Command::new(std::env::current_exe().unwrap())
+        let output = crate::process::command(std::env::current_exe().unwrap())
             .args(["--exact", "logs::tests::stderr_that_someone_reads_is_left_alone", "--nocapture"])
             .env("ARCADE_LOGS_READ_CHILD", "1")
             .output()

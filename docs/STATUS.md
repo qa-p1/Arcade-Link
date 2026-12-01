@@ -1,5 +1,12 @@
 # Arcade Link status
 
+## 2026-12-01: 1.1.4 (no console windows on Windows)
+
+- 1.1.4 is #97: every program Link starts on Windows (engine checks, curl, the helper, apps, log tools) starts
+  without a console window; before, each one flashed a window and a long-running one kept it open, which stacked up
+  on screen. Apps get the same through `arcade_link::process::command`, and `clippy.toml` rejects `Command::new` so
+  a new call can't bring the windows back. curve25519-dalek 5.1.0 (RUSTSEC-2026-0620).
+
 ## 2026-11-29: 1.1.3 (Zen's folder, quick answers, devices, Connected)
 
 - 1.1.3 is #94 and #95, tagged on e285dbc after its post-merge CI, Ecosystem e2e, the real-apps Ecosystem e2e
