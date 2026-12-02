@@ -463,6 +463,15 @@ impl Server {
         }
     }
 
+    /// Tells subscribers to `app.event` that `event` happened here, with what it made (`data`: text, files).
+    /// Box's Flows start on these. List each event in the manifest's `events` so they can be chosen.
+    pub fn publish_event(&self, event: &str, data: serde_json::Value) {
+        let m = Message::notification(method::APP_EVENT, json!({ "app": self.inner.config.app.id, "event": event, "data": data }));
+        for c in self.subscribers(method::APP_EVENT) {
+            c.send(&m);
+        }
+    }
+
     pub fn notify_menu_changed(&self) {
         let m = Message::notification(method::APP_CHANGED, json!({"app": self.inner.config.app.id, "menu": true}));
         for c in self.subscribers(method::APP_CHANGED) {

@@ -24,6 +24,16 @@ pub struct MenuItem {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub effects: Vec<String>,
 }
+/// One event an app announces (§3, §4.3): its id in `app.event`, a title a person reads ("When Lens captures
+/// text"), and the content type its `data` holds.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct EventInfo {
+    pub id: String,
+    pub title: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub gives: Option<String>,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum MenuKind {
@@ -47,6 +57,9 @@ pub struct TrayHostSettings {
 pub struct ManifestAdditions {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub menu: Vec<MenuItem>,
+    /// What this app announces with `app.event`, for other apps to act on (Box's Flows offer them as triggers).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub events: Vec<EventInfo>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub logs: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]

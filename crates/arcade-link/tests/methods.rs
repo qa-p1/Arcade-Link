@@ -171,6 +171,26 @@ fn new_methods_opt_in_and_keep_old_helpers() {
     let _ = std::fs::remove_dir_all(root);
 }
 #[test]
+fn app_events_reach_subscribers_only() {
+    let root = std::env::temp_dir().join(format!("al-events-{}", arcade_link::endpoint::new_token().unwrap()));
+    let loc = Locations::under(&root);
+    let server =
+        Server::start(ServerConfig { locations: loc.clone(), app: PeerInfo { id: "arcade.lens".into(), version: "1.2".into() } }, Arc::new(App::default()))
+            .unwrap();
+    let mut listening = Client::connect(&loc, "arcade.lens", &PeerInfo::default()).unwrap();
+    let mut other = Client::connect(&loc, "arcade.lens", &PeerInfo::default()).unwrap();
+    listening.subscribe(&[method::APP_EVENT]).unwrap();
+    other.subscribe(&[method::APP_CHANGED]).unwrap();
+    server.publish_event("text.captured", json!({"text": "hello"}));
+    let event = listening.next_notification(Some(Duration::from_secs(2))).unwrap();
+    assert_eq!(event.method.as_deref(), Some(method::APP_EVENT));
+    assert_eq!(event.params(), &json!({"app": "arcade.lens", "event": "text.captured", "data": {"text": "hello"}}));
+    other.set_timeout(Duration::from_millis(200)).unwrap();
+    assert!(other.next_notification(Some(Duration::from_millis(200))).is_err());
+    drop((listening, other, server));
+    let _ = std::fs::remove_dir_all(root);
+}
+#[test]
 fn an_old_handler_returns_clean_unsupported() {
     let root = std::env::temp_dir().join(format!("al-old-methods-{}", arcade_link::endpoint::new_token().unwrap()));
     let loc = Locations::under(&root);
