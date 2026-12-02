@@ -28,6 +28,8 @@ pub mod method {
     pub const JOB_PROGRESS: &str = "job.progress";
     pub const JOB_DONE: &str = "job.done";
     pub const APP_CHANGED: &str = "app.changed";
+    /// Something happened in an app that another app may act on (§4.3): `{app, event, data}`.
+    pub const APP_EVENT: &str = "app.event";
     pub const APP_SETTINGS: &str = "app.settings";
     pub const APP_RESTART: &str = "app.restart";
     pub const APP_MENU: &str = "app.menu";

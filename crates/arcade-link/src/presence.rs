@@ -114,6 +114,16 @@ impl Presence {
         self.state.lock().map(|s| s.server.as_ref().is_some_and(Server::busy)).unwrap_or(false)
     }
 
+    /// Tells apps following this one (Box's Flows) that `event` happened, with what it made. Nothing is sent
+    /// while the Link is off.
+    pub fn publish_event(&self, event: &str, data: serde_json::Value) {
+        if let Ok(st) = self.state.lock() {
+            if let Some(server) = &st.server {
+                server.publish_event(event, data);
+            }
+        }
+    }
+
     /// The last problem writing the manifest or listening, for diagnostics.
     pub fn last_error(&self) -> Option<String> {
         self.state.lock().ok().and_then(|s| s.last_error.clone())

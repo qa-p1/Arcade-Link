@@ -167,9 +167,11 @@ Apps built on Link 1.0 ignore them.
 Rules:
 
 - Optional schema-1 additions are `menu` (cached app-specific `MenuItem`
-  extras, §4.3), `logs` (log-directory path), `docs: {version}` (bundled user
-  documentation version), and `install` (the receipt method, §8.6, or
-  `dev`). They never imply an action or grant permission.
+  extras, §4.3), `events` (the `app.event`s the app announces, §4.3:
+  `[{id, title, gives?}]`, e.g. `{"id":"text.captured","title":"Lens captures
+  text","gives":"text/plain"}`), `logs` (log-directory path), `docs: {version}`
+  (bundled user documentation version), and `install` (the receipt method,
+  §8.6, or `dev`). They never imply an action or grant permission.
 - Tools may publish `settings.trayHost: {enabled, excluded:[arcade-id]}`.
   Missing or disabled means every app owns its icon. Hosting requires a
   running Tools endpoint and its live `tray.host` answer, not just this cache.
@@ -297,7 +299,15 @@ and Pick color; Shelf New shelf; Box Open pipelines; Wheel Show wheel.
 After a change send `app.changed {app,menu:true}` and refresh the manifest
 cache. Cached items do not replace live invocation validation.
 
-Notifications: `job.progress {job, fraction?, message}`, `job.done {job,
+**Events.** `app.event {app, event, data}` tells subscribers that something
+happened in `app` that another app may act on: Box's Flows start on them.
+`event` is an id from the app's manifest `events`; `data` holds what it made,
+as `{text?, files?:[path], url?}`. An app sends it only to connections that
+subscribed to `app.event` (or `*`), and only for things a person did or asked
+for. A receiver treats `data` like any other input: it never grants
+permission, and files are read only through the receiver's own checks.
+
+Notifications: `app.event {app, event, data}`, `job.progress {job, fraction?, message}`, `job.done {job,
 status: "success"|"error"|"cancelled", outputs, message?, data?, error?}`,
 `app.changed {app,menu?:true}`, `tray.host {hosted:bool,restarting?:bool}`.
 The `tray.host` topic sends an initial answer when subscribed and subsequent
