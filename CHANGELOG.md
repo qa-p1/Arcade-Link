@@ -11,7 +11,7 @@ and versions follow [Semantic Versioning](https://semver.org/).
 
 - **App events.** An app can announce that something happened (`app.event {app, event, data}`, SPEC §4.3), such as
   Lens capturing text or Shelf getting a file, and list what it announces in its manifest's `events`. Box's Flows
-  can start on them, so one app can set off work in another. Rust: `Server::publish_event`, `ManifestAdditions::events`,
+  can start on them, so one app can set off work in another. Rust: `Server::publish_event` (and `Presence::publish_event`), `ManifestAdditions::events`,
   `method::APP_EVENT`. Qt: `Server::publishEvent`.
 
 ## [1.1.4] — 2026-12-01

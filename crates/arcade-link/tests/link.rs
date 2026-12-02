@@ -254,6 +254,12 @@ fn subscribers_hear_app_changed_and_presence_follows_the_switch() {
     p.update(m.clone());
     let n = sub.next_notification(Some(Duration::from_secs(2))).unwrap();
     assert_eq!(n.method.as_deref(), Some("app.changed"));
+    let mut events = Client::connect(&loc, "arcade.echo", &me()).unwrap();
+    events.subscribe(&["app.event"]).unwrap();
+    p.publish_event("item.added", serde_json::json!({"files": ["/tmp/a.png"]}));
+    let n = events.next_notification(Some(Duration::from_secs(2))).unwrap();
+    assert_eq!(n.params()["event"], "item.added");
+    drop(events);
     // Master switch off: no listener, no actions, still listed as installed.
     m.settings.link_enabled = false;
     p.update(m.clone());
