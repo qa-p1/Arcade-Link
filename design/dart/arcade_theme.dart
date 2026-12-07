@@ -153,6 +153,7 @@ const Map<String, ArcadeAccent> arcadeAccents = <String, ArcadeAccent>{
   'arcade.clipboard': ArcadeAccent(light: Color(0xffd91676), dark: Color(0xfff176b3), textLight: Color(0xffffffff), textDark: Color(0xff0b0d10), softLight: Color(0xfffae3ef), softDark: Color(0xff352330), inkLight: Color(0xffc9166f), inkDark: Color(0xfff176b3)),
   'arcade.shelf': ArcadeAccent(light: Color(0xffbf13d8), dark: Color(0xffe273f3), textLight: Color(0xffffffff), textDark: Color(0xff0b0d10), softLight: Color(0xfff7e3fa), softDark: Color(0xff32223a), inkLight: Color(0xffb113c9), inkDark: Color(0xffe273f3)),
   'arcade.find': ArcadeAccent(light: Color(0xff517e0e), dark: Color(0xff84cc16), textLight: Color(0xffffffff), textDark: Color(0xff0b0d10), softLight: Color(0xffeaf0e2), softDark: Color(0xff233117), inkLight: Color(0xff4d780f), inkDark: Color(0xff84cc16)),
+  'arcade.control': ArcadeAccent(light: Color(0xffc2410c), dark: Color(0xfffb923c), textLight: Color(0xffffffff), textDark: Color(0xff0b0d10), softLight: Color(0xfff8e8e2), softDark: Color(0xff36271d), inkLight: Color(0xffbd400d), inkDark: Color(0xfffb923c)),
 };
 
 /// A Material 3 theme mapped onto the Arcade tokens for [appId] (e.g. 'arcade.clipboard').

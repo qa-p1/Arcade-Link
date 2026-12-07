@@ -8,6 +8,7 @@
     {"app": "arcade.shelf", "action": "Open Shelf", "linux": "Ctrl+Alt+S", "windows": "Ctrl+Alt+S", "macos": "Ctrl+Alt+S"},
     {"app": "arcade.clipboard", "action": "Open Clipboard", "linux": "Ctrl+Alt+V", "windows": "Ctrl+Alt+V", "macos": "Ctrl+Alt+V"},
     {"app": "arcade.wheel", "action": "Hold to open Wheel", "linux": "F8", "windows": "F8", "macos": "F8", "mode": "hold", "note": "Documented exception: hold-to-open needs one key."},
-    {"app": "arcade.tools", "action": "Show the shortcut sheet", "linux": "Super+Slash", "windows": "Super+Slash", "macos": "Super+Slash", "note": "Documented exception: the cheat-sheet convention."}
+    {"app": "arcade.tools", "action": "Show the shortcut sheet", "linux": "Super+Slash", "windows": "Super+Slash", "macos": "Super+Slash", "note": "Documented exception: the cheat-sheet convention."},
+    {"app": "arcade.control", "action": "Open the apps popup", "linux": "Super+U", "windows": "Ctrl+Alt+U", "macos": "Ctrl+Alt+U", "note": "Windows reserves Win+U and macOS uses Cmd+U for underline. The processes popup (Super+Shift+U, Ctrl+Alt+P) is in Control's own shortcut sheet."}
   ]
 }

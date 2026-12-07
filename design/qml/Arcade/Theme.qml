@@ -55,6 +55,7 @@ QtObject {
         "arcade.clipboard": { "light": "#d91676", "dark": "#f176b3", "textLight": "#ffffff", "textDark": "#0b0d10", "softLight": "#fae3ef", "softDark": "#352330", "inkLight": "#c9166f", "inkDark": "#f176b3" },
         "arcade.shelf": { "light": "#bf13d8", "dark": "#e273f3", "textLight": "#ffffff", "textDark": "#0b0d10", "softLight": "#f7e3fa", "softDark": "#32223a", "inkLight": "#b113c9", "inkDark": "#e273f3" },
         "arcade.find": { "light": "#517e0e", "dark": "#84cc16", "textLight": "#ffffff", "textDark": "#0b0d10", "softLight": "#eaf0e2", "softDark": "#233117", "inkLight": "#4d780f", "inkDark": "#84cc16" },
+        "arcade.control": { "light": "#c2410c", "dark": "#fb923c", "textLight": "#ffffff", "textDark": "#0b0d10", "softLight": "#f8e8e2", "softDark": "#36271d", "inkLight": "#bd400d", "inkDark": "#fb923c" },
     })
 
     // An app's accent in the current theme. part: "accent", "text" or "soft".

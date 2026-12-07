@@ -53,6 +53,7 @@ pub(crate) const INKS: &[(&str, [Ink; 2])] = &[
     ("arcade.clipboard", [Ink { ok: 0x167C47, warn: 0x92630D, danger: 0xC13C3C, accent: 0xC9166F }, Ink { ok: 0x5FD08F, warn: 0xE8B04B, danger: 0xF07A7A, accent: 0xF176B3 }]),
     ("arcade.shelf", [Ink { ok: 0x167C47, warn: 0x92630D, danger: 0xC13C3C, accent: 0xB113C9 }, Ink { ok: 0x5FD08F, warn: 0xE8B04B, danger: 0xF07A7A, accent: 0xE273F3 }]),
     ("arcade.find", [Ink { ok: 0x167C47, warn: 0x92630D, danger: 0xC13C3C, accent: 0x4D780F }, Ink { ok: 0x5FD08F, warn: 0xE8B04B, danger: 0xF07A7A, accent: 0x84CC16 }]),
+    ("arcade.control", [Ink { ok: 0x167C47, warn: 0x92630D, danger: 0xC13C3C, accent: 0xBD400D }, Ink { ok: 0x5FD08F, warn: 0xE8B04B, danger: 0xF07A7A, accent: 0xFB923C }]),
 ];
 
 /// Every app's accent, in Link id order of tokens.json.
@@ -65,6 +66,7 @@ pub const ACCENTS: &[Accent] = &[
     Accent { app_id: "arcade.clipboard", light: 0xD91676, dark: 0xF176B3, text_light: 0xFFFFFF, text_dark: 0x0B0D10, soft_light: 0xFAE3EF, soft_dark: 0x352330 },
     Accent { app_id: "arcade.shelf", light: 0xBF13D8, dark: 0xE273F3, text_light: 0xFFFFFF, text_dark: 0x0B0D10, soft_light: 0xF7E3FA, soft_dark: 0x32223A },
     Accent { app_id: "arcade.find", light: 0x517E0E, dark: 0x84CC16, text_light: 0xFFFFFF, text_dark: 0x0B0D10, soft_light: 0xEAF0E2, soft_dark: 0x233117 },
+    Accent { app_id: "arcade.control", light: 0xC2410C, dark: 0xFB923C, text_light: 0xFFFFFF, text_dark: 0x0B0D10, soft_light: 0xF8E8E2, soft_dark: 0x36271D },
 ];
 
 /// The type scale (STANDARD.md §3): size and line height in px.

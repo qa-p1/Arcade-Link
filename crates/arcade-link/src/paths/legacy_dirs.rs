@@ -77,4 +77,12 @@ pub(crate) const APPS: &[AppTable] = &[
         windows: &[LegacyEntry { kind: Kind::Data, base: Base::Roaming, path: "arcade-tools", into: "" }, LegacyEntry { kind: Kind::Data, base: Base::Roaming, path: "app.arcadetools", into: "" }, LegacyEntry { kind: Kind::Cache, base: Base::Local, path: "app.arcadetools", into: "webview" }, LegacyEntry { kind: Kind::Cache, base: Base::Local, path: "arcade-tools", into: "" }],
         macos: &[LegacyEntry { kind: Kind::Data, base: Base::Support, path: "arcade-tools", into: "" }, LegacyEntry { kind: Kind::Data, base: Base::Support, path: "app.arcadetools", into: "" }, LegacyEntry { kind: Kind::Cache, base: Base::Caches, path: "arcade-tools", into: "" }],
     },
+    AppTable {
+        id: "arcade.control",
+        folder: "control",
+        name: "Control",
+        linux: &[],
+        windows: &[],
+        macos: &[],
+    },
 ];
