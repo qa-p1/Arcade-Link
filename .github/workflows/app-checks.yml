@@ -23,7 +23,12 @@ jobs:
         with: { name: "${{ inputs.artifact }}", path: package }
       - name: Conformance (repository and package)
         run: |
-          appimage=$(find package -name '*.AppImage' | head -1)
+          appimage=$(realpath "$(find package -name '*.AppImage' | head -1)")
           chmod +x "$appimage"
-          rm -rf .arcade-link
+          # The checks read the app's repository without Link's checkout in it. Copy it aside rather than delete
+          # .arcade-link: the setup action's post step (its cache save) still reads its action.yml from there.
+          app="$RUNNER_TEMP/app-repo"
+          mkdir -p "$app"
+          tar --exclude=./.arcade-link --exclude=./package -cf - . | tar -xf - -C "$app"
+          cd "$app"
           arcade-link conformance . --binary "$appimage" | tee -a "$GITHUB_STEP_SUMMARY"

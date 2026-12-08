@@ -5,6 +5,14 @@ and versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.3.1] — 2026-12-08
+
+### Fixed
+
+- `app-checks.yml` ran conformance after deleting `.arcade-link`, so the setup action's post step (its cache save)
+  failed with "Can't find 'action.yml'". Conformance now runs on a copy of the app's repository without Link's
+  checkout, and the checkout stays in place.
+
 ## [1.3.0] — 2026-12-08
 
 ### Added
