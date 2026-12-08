@@ -22,18 +22,28 @@ jobs:
       - uses: actions/checkout@v7
         with: { repository: qa-p1/Arcade-Link, ref: "${{ inputs.link-ref }}", path: .arcade-link }
       - name: System packages
-        timeout-minutes: 8
+        # Each attempt has its own deadline, and each request one too: a stalled runner mirror once held this step
+        # until its limit twice in a row (Control rc.4, 2026-12-08). After a failed attempt, apt switches from the
+        # runner's mirror to archive.ubuntu.com.
+        timeout-minutes: 16
         run: |
+          A="-o Acquire::Retries=3 -o Acquire::http::Timeout=20"
+          ok=""
           for i in 1 2 3; do
-            sudo apt-get update -o Acquire::Retries=3 && sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
-              dbus dbus-x11 python3-dbus python3-gi gir1.2-gtk-3.0 libwayland-dev libwayland-bin pkg-config fuse3 libfuse2t64 \
-              libegl1 libegl-mesa0 libgles2 libgl1-mesa-dri gnome-keyring && break
-            sleep $((i * 10))
+            if [ "$i" -gt 1 ] && [ -f /etc/apt/apt-mirrors.txt ]; then
+              printf 'http://archive.ubuntu.com/ubuntu/\tpriority:1\nhttp://azure.archive.ubuntu.com/ubuntu/\tpriority:2\n' | sudo tee /etc/apt/apt-mirrors.txt >/dev/null
+            fi
+            # seatd: libseat opens the virtual KMS device below without a logind session.
+            timeout 120 sudo apt-get update $A &&
+              timeout 180 sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends $A \
+                dbus dbus-x11 python3-dbus python3-gi gir1.2-gtk-3.0 libwayland-dev libwayland-bin pkg-config fuse3 libfuse2t64 \
+                libegl1 libegl-mesa0 libgles2 libgl1-mesa-dri gnome-keyring seatd && { ok=1; break; }
+            echo "::warning::apt attempt $i failed; trying again from another mirror"
+            sleep $((i * 5))
           done
+          [ -n "$ok" ] || { echo "::error::system packages did not install"; exit 1; }
           command -v dbus-run-session wayland-scanner pkg-config
-          # A virtual KMS device for aquamarine's allocator (vgem lacks PRIME import),
-          # and seatd so libseat can open it without a logind session.
-          for i in 1 2 3; do sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends seatd && break; sleep $((i * 10)); done
+          # A virtual KMS device for aquamarine's allocator (vgem lacks PRIME import).
           command -v seatd || { echo "::error::seatd did not install"; exit 1; }
           # The package enables a system seatd; the session starts its own for the runner's group (session.sh).
           sudo systemctl disable --now seatd.service 2>/dev/null || true

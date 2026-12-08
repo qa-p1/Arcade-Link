@@ -5,6 +5,14 @@ and versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.3.2] — 2026-12-08
+
+### Fixed
+
+- `desktop-e2e.yml`: a stalled runner mirror held the System packages step until its 8-minute limit, twice in a row
+  (Control's rc.4 release). Each apt attempt now has its own deadline and a 20-second request timeout, retries move
+  to archive.ubuntu.com, and seatd installs in the same attempt.
+
 ## [1.3.1] — 2026-12-08
 
 ### Fixed
