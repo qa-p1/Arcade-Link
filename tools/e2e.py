@@ -97,6 +97,15 @@ APPS = {
         "args": ["--background"],
         "build": ["cargo", "build", "--release", "-p", "arcade-find"],
     },
+    # On demand (ARCADE_APP.md on-demand profile): --background starts only the shortcut keeper, which holds no
+    # Link endpoint; peers reach Control through one-shot `--arcade-invoke`.
+    "arcade.control": {
+        "dir": Path(os.environ.get("ARCADE_CONTROL_REPO", str(LINK.parent / "Arcade-control"))),
+        "bin": "target/release/arcade-control",
+        "args": ["--background"],
+        "build": ["cargo", "build", "--release", "-p", "arcade-control"],
+        "on_demand": True,
+    },
     "arcade.clipboard": {
         "dir": CODING / "App dev/Arcade-clipboard",
         "bin": "apps/flutter_app/build/linux/x64/release/bundle/clipboard",
@@ -118,7 +127,7 @@ FLEET = {**APPS, "arcade.tools": TOOLS}
 # from the paths module (`arcade/tools`); Tools moves its 0.3 folder there.
 TOOLS_DATA = Path("arcade/.local/share/arcade/tools")
 # Protocol IDs, CLI names, source trees/binaries, package globs and tray
-# expectations live together in FLEET. APPS retains the seven-peer contract.
+# expectations live together in FLEET. APPS is the eight-peer contract (Control is on demand).
 ARTIFACT_NAMES = {
     "arcade.box": ("Arcade-box", "arcade-box-appimage"),
     "arcade.lens": ("Arcade-lens", "linux-appimage"),
@@ -126,6 +135,7 @@ ARTIFACT_NAMES = {
     "arcade.wheel": ("Arcade-wheel", "ArcadeWheel-Linux-x86_64"),
     "arcade.shelf": ("Arcade-Shelf", "package-linux-x64"),
     "arcade.find": ("Arcade-Find", "package-linux-x64"),
+    "arcade.control": ("Arcade-control", "package-linux-x64"),
     "arcade.clipboard": ("Arcade-clipboard", "Arcade-Clipboard-linux-x64"),
     "arcade.tools": ("Arcade-tools", "tools-installer-ubuntu-*"),
 }
@@ -137,8 +147,8 @@ for app, spec in FLEET.items():
     prefix = "ARCADE_" + app.removeprefix("arcade.").upper()
     repository, artifact = ARTIFACT_NAMES[app]
     spec.update(id=app, cli=CLI_NAMES.get(app, app.replace('.', '-')), repo='qa-p1/' + repository, artifact=artifact,
-                tray={"own": 1, "hosted": 1 if app == "arcade.tools" else 0,
-                      "hostable": app != "arcade.tools"},
+                tray={"own": 0 if spec.get("on_demand") else 1, "hosted": 1 if app == "arcade.tools" else 0,
+                      "hostable": app != "arcade.tools" and not spec.get("on_demand")},
                 packages=("dist/*.AppImage", "src-tauri/target/release/bundle/appimage/*.AppImage",
                           "target/release/bundle/appimage/*.AppImage"))
     spec["dir"] = Path(os.environ.get(prefix + "_REPO", ARTIFACTS.get(app, {}).get("repoPath", str(spec["dir"])))).resolve()
@@ -523,7 +533,9 @@ def every_app_registers_and_serves(s: Session) -> str:
     r = s.cli("ls", check=True)
     missing = [a for a in APPS if a not in r.stdout]
     assert not missing, f"missing from arcade-link ls: {missing}\n{r.stdout}"
-    assert r.stdout.count("running") == len(APPS), r.stdout
+    # Mock peers all register; a real on-demand app only has its manifest while its window is closed.
+    resident = [a for a in APPS if s.mock_peers or not APPS[a].get("on_demand")]
+    assert r.stdout.count("running") == len(resident), r.stdout
     return r.stdout.strip()
 
 

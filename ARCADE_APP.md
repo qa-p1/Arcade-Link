@@ -72,8 +72,29 @@ Create a new app from the template (`template/`, published as `qa-p1/Arcade-temp
 
 | ID | Rule |
 |---|---|
-| PERF-1 (H) | MUST: background-idle memory within the app's budget (PSS/RSS MB): Tools 30/50, Box 60/80, Look 50/70, Find 42/48, Lens 8/8, Shelf 40/48, Wheel 30/50, Clipboard 105/130; a new app gets a budget in this table before release. All apps together stay under 500/500 in the background. |
+| PERF-1 (H) | MUST: background-idle memory within the app's budget (PSS/RSS MB): Tools 30/50, Box 60/80, Look 50/70, Find 42/48, Lens 8/8, Shelf 40/48, Wheel 30/50, Clipboard 105/130, Control 8/12 (its shortcut keeper; see the on-demand profile); a new app gets a budget in this table before release. All apps together stay under 500/500 in the background. |
 | PERF-2 (H) | MUST: cold start, show latency and disk use within the budgets in the app's spec; the installer cache is bounded. |
+
+## On-demand profile
+
+An app that has nothing to do in the background (Arcade Control) may run **on demand**: it starts on a shortcut,
+shows its window and exits when the window is hidden and no job is running. It declares this with
+`X-Arcade-Lifetime=on-demand` in its `dev.arcade.<Name>.desktop` entry and `"lifetime":"on-demand"` in its
+`--status` JSON. For such an app:
+
+| Rule | Reads as |
+|---|---|
+| ID-3 | The app icon is required; there is no tray, so no symbolic tray icon. |
+| UI-3 | Does not apply (no tray). Tools' "Open" runs `--show`. |
+| RT-1 | Applies while it runs: a second start hands its command (`--toggle`, `--show`, `--status`) to the running one. |
+| RT-5 | "Trim after each hide" reads "exit when hidden". An opt-in resident mode (e.g. Control's "Keep ready") trims after each hide and has its own budget. |
+| RT-7 | Applies to the shortcut keeper and any opt-in resident mode. |
+| PERF-1 | The background row is what stays resident with default settings: at most a small shortcut keeper (none where the desktop runs the shortcut itself, e.g. Windows Start-menu hotkeys). Window-open memory is capped by the app's spec. |
+| CLI-5 | `--background` starts the shortcut keeper; `--quit` stops the running instance and the keeper. |
+| Link | The manifest's `launch.background` is a windowless start that serves Link (Control: `--serve`), not the keeper. A peer's interactive action starts it and it opens the window asked for. With nothing asked within 20 s, it exits. Headless actions run one-shot through `launch.invoke`. |
+
+`arcade-link conformance` reads the desktop entry and applies the table: ID-3 without the tray icon and UI-3 reported
+as not applicable.
 
 ## Repository and release
 

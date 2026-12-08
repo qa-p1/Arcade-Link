@@ -42,7 +42,7 @@ namespace ArcadeLink {
 
 QList<int> supportedProtocols() { return {1}; }
 
-QStringList Ids::apps() { return {Box, Lens, Look, Wheel, Clipboard, Shelf, Find}; }
+QStringList Ids::apps() { return {Box, Lens, Look, Wheel, Clipboard, Shelf, Find, Control}; }
 
 QString appName(const QString &id)
 {
@@ -54,6 +54,7 @@ QString appName(const QString &id)
     if (id == Ids::Tools) return QStringLiteral("Arcade Tools");
     if (id == Ids::Shelf) return QStringLiteral("Arcade Shelf");
     if (id == Ids::Find) return QStringLiteral("Arcade Find");
+    if (id == Ids::Control) return QStringLiteral("Arcade Control");
     return id;
 }
 
@@ -67,6 +68,7 @@ QString appPitch(const QString &id)
     if (id == Ids::Tools) return QStringLiteral("The optional home for the Arcade apps.");
     if (id == Ids::Shelf) return QStringLiteral("A floating workspace for desktop content.");
     if (id == Ids::Find) return QStringLiteral("Press a shortcut, type, and any file or folder shows up.");
+    if (id == Ids::Control) return QStringLiteral("Apps, processes, startup, storage and system info, one shortcut away.");
     return {};
 }
 
@@ -93,6 +95,18 @@ QString peerDescription(const QString &app, const QString &peer)
         {QStringLiteral("arcade.lens>arcade.find"), QStringLiteral("Search your files for selected text.")},
         {QStringLiteral("arcade.lens>arcade.wheel"), QStringLiteral("Add a selected link or file to the wheel.")},
         {QStringLiteral("arcade.lens>arcade.tools"), QStringLiteral("Manage Lens's updates and shortcuts.")},
+        {QStringLiteral("arcade.lens>arcade.control"), QStringLiteral("Find a selected app or process name in Control.")},
+        {QStringLiteral("arcade.control>arcade.box"), QStringLiteral("Start Box Flows when apps are installed, removed or updated.")},
+        {QStringLiteral("arcade.control>arcade.lens"), QStringLiteral("Look up a selected app or process in Control.")},
+        {QStringLiteral("arcade.control>arcade.look"), QStringLiteral("Preview the largest files Storage finds.")},
+        {QStringLiteral("arcade.control>arcade.wheel"), QStringLiteral("Open your apps or what's running from the wheel.")},
+        {QStringLiteral("arcade.control>arcade.clipboard"), QStringLiteral("Copy process and system details to your history.")},
+        {QStringLiteral("arcade.control>arcade.shelf"), QStringLiteral("Keep large files from Storage on a shelf.")},
+        {QStringLiteral("arcade.control>arcade.find"), QStringLiteral("Show a folder's size from your search.")},
+        {QStringLiteral("arcade.control>arcade.tools"), QStringLiteral("Hand Arcade apps' installs and removals to Tools.")},
+        {QStringLiteral("arcade.box>arcade.control"), QStringLiteral("Open processes, system information and folder sizes in Control.")},
+        {QStringLiteral("arcade.find>arcade.control"), QStringLiteral("See how much space a folder from your search takes.")},
+        {QStringLiteral("arcade.tools>arcade.control"), QStringLiteral("Manage Control's updates and shortcuts.")},
     };
     return pairs.value(app + QLatin1Char('>') + peer, appPitch(peer));
 }
@@ -106,6 +120,7 @@ QString releasesUrl(const QString &id)
     if (id == Ids::Clipboard) return QStringLiteral("https://github.com/qa-p1/Arcade-clipboard/releases");
     if (id == Ids::Shelf) return QStringLiteral("https://github.com/qa-p1/Arcade-Shelf/releases");
     if (id == Ids::Find) return QStringLiteral("https://github.com/qa-p1/Arcade-Find/releases");
+    if (id == Ids::Control) return QStringLiteral("https://github.com/qa-p1/Arcade-control/releases");
     return QStringLiteral("https://github.com/qa-p1/Arcade-tools/releases");
 }
 

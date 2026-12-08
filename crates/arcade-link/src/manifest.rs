@@ -138,8 +138,9 @@ pub mod ids {
     pub const TOOLS: &str = "arcade.tools";
     pub const SHELF: &str = "arcade.shelf";
     pub const FIND: &str = "arcade.find";
+    pub const CONTROL: &str = "arcade.control";
     /// The apps, in the order the Connected apps page lists them.
-    pub const APPS: [&str; 7] = [BOX, LENS, LOOK, WHEEL, CLIPBOARD, SHELF, FIND];
+    pub const APPS: [&str; 8] = [BOX, LENS, LOOK, WHEEL, CLIPBOARD, SHELF, FIND, CONTROL];
 }
 
 /// The display name for a canonical ID.
@@ -153,6 +154,7 @@ pub fn app_name(id: &str) -> &str {
         ids::TOOLS => "Arcade Tools",
         ids::SHELF => "Arcade Shelf",
         ids::FIND => "Arcade Find",
+        ids::CONTROL => "Arcade Control",
         other => other,
     }
 }
@@ -169,6 +171,7 @@ pub fn app_pitch(id: &str) -> &'static str {
         ids::TOOLS => "The optional home for the Arcade apps.",
         ids::SHELF => "A floating workspace for desktop content.",
         ids::FIND => "Press a shortcut, type, and any file or folder shows up.",
+        ids::CONTROL => "Apps, processes, startup, storage and system info, one shortcut away.",
         _ => "",
     }
 }
@@ -191,6 +194,18 @@ pub fn peer_description(app: &str, peer: &str) -> &'static str {
         (ids::LENS, ids::FIND) => "Search your files for selected text.",
         (ids::LENS, ids::WHEEL) => "Add a selected link or file to the wheel.",
         (ids::LENS, ids::TOOLS) => "Manage Lens's updates and shortcuts.",
+        (ids::LENS, ids::CONTROL) => "Find a selected app or process name in Control.",
+        (ids::CONTROL, ids::BOX) => "Start Box Flows when apps are installed, removed or updated.",
+        (ids::CONTROL, ids::LENS) => "Look up a selected app or process in Control.",
+        (ids::CONTROL, ids::LOOK) => "Preview the largest files Storage finds.",
+        (ids::CONTROL, ids::WHEEL) => "Open your apps or what's running from the wheel.",
+        (ids::CONTROL, ids::CLIPBOARD) => "Copy process and system details to your history.",
+        (ids::CONTROL, ids::SHELF) => "Keep large files from Storage on a shelf.",
+        (ids::CONTROL, ids::FIND) => "Show a folder's size from your search.",
+        (ids::CONTROL, ids::TOOLS) => "Hand Arcade apps' installs and removals to Tools.",
+        (ids::BOX, ids::CONTROL) => "Open processes, system information and folder sizes in Control.",
+        (ids::FIND, ids::CONTROL) => "See how much space a folder from your search takes.",
+        (ids::TOOLS, ids::CONTROL) => "Manage Control's updates and shortcuts.",
         _ => app_pitch(peer),
     }
 }
@@ -213,6 +228,7 @@ pub fn releases_url(id: &str) -> &'static str {
         ids::CLIPBOARD => "https://github.com/qa-p1/Arcade-clipboard/releases",
         ids::SHELF => "https://github.com/qa-p1/Arcade-Shelf/releases",
         ids::FIND => "https://github.com/qa-p1/Arcade-Find/releases",
+        ids::CONTROL => "https://github.com/qa-p1/Arcade-control/releases",
         _ => "https://github.com/qa-p1/Arcade-tools/releases",
     }
 }
@@ -777,6 +793,19 @@ mod onboarding_tests {
             assert!(os_identifier(id).is_some_and(|os| os.starts_with("dev.arcade.")));
             assert_eq!(releases_url(id), format!("https://github.com/qa-p1/{repository}/releases"));
         }
-        assert_eq!(ids::APPS.len(), 7);
+        assert_eq!(ids::APPS.len(), 8);
+    }
+
+    #[test]
+    fn control_has_metadata_and_peer_copy() {
+        assert!(ids::APPS.contains(&ids::CONTROL));
+        assert_eq!(app_name(ids::CONTROL), "Arcade Control");
+        assert_eq!(os_identifier(ids::CONTROL).as_deref(), Some("dev.arcade.Control"));
+        assert_eq!(releases_url(ids::CONTROL), "https://github.com/qa-p1/Arcade-control/releases");
+        for peer in ids::APPS.iter().copied().chain([ids::TOOLS]).filter(|id| *id != ids::CONTROL) {
+            let description = peer_description(ids::CONTROL, peer);
+            assert!(!description.is_empty() && description.ends_with('.'), "{peer}");
+            assert_ne!(description, app_pitch(peer), "{peer}");
+        }
     }
 }

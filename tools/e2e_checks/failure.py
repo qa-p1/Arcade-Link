@@ -117,6 +117,8 @@ def killed_apps_leave_no_live_endpoint_and_restart_cleanly(s):
     and a restart takes the endpoint over."""
     done = []
     for app, spec in APPS.items():
+        if spec.get("on_demand"):
+            continue  # no endpoint to go stale: its keeper holds none
         require_current_build(spec)
         s.start(app)
         s.kill(app)

@@ -26,6 +26,7 @@ RECIPES = {
     ],
     "arcade.lens": [(["cargo", "build", "--release", "--locked", "-p", "arcade-lens"], ".")],
     "arcade.find": [(["cargo", "build", "--release", "--locked", "-p", "arcade-find"], ".")],
+    "arcade.control": [(["cargo", "build", "--release", "--locked", "-p", "arcade-control"], ".")],
     "arcade.clipboard": [(["cargo", "build", "--release", "--locked", "-p", "arcade-clipboard-launcher"], ".")],
     # scripts/verify-link.py --build-e2e, without its lint and test steps.
     "arcade.look": [

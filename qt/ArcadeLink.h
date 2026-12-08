@@ -43,6 +43,7 @@ inline const QString Clipboard = QStringLiteral("arcade.clipboard");
 inline const QString Tools = QStringLiteral("arcade.tools");
 inline const QString Shelf = QStringLiteral("arcade.shelf");
 inline const QString Find = QStringLiteral("arcade.find");
+inline const QString Control = QStringLiteral("arcade.control");
 QStringList apps();
 }
 
