@@ -21,6 +21,10 @@ and versions follow [Semantic Versioning](https://semver.org/).
 
 - `ids::APPS` has eight entries (Control last), so Connected apps pages list Control.
 
+### Fixed
+
+- serde_json 1.0.157 (RUSTSEC-2026-0649, RUSTSEC-2026-0650) and pin-project-lite 0.2.19 (0.2.18 was yanked).
+
 ## [1.2.0] — 2026-12-02
 
 ### Added
