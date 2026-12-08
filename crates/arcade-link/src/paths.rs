@@ -677,7 +677,8 @@ mod app_dir_tests {
     #[test]
     fn every_app_lists_its_old_locations() {
         let user = UserDirs::under(Path::new("/r"));
-        for app in crate::manifest::ids::APPS.iter().chain([&crate::manifest::ids::TOOLS]) {
+        // Control is new in 1.2 and has no old locations.
+        for app in crate::manifest::ids::APPS.iter().chain([&crate::manifest::ids::TOOLS]).filter(|a| **a != crate::manifest::ids::CONTROL) {
             for platform in Platform::ALL {
                 assert!(!legacy_dirs_in(&user, platform, app).is_empty(), "{app} {platform:?}");
             }

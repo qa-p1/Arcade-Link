@@ -19,7 +19,7 @@ class RunnerTests(unittest.TestCase):
 
     def test_app_count_tracks_the_rust_list_and_shelf_uses_cpp(self):
         self.assertEqual(set(e2e.APP_IDS), set(e2e.APPS))
-        self.assertEqual(len(e2e.APP_IDS), 7)
+        self.assertEqual(len(e2e.APP_IDS), 8)
         if not os.environ.get("ARCADE_SHELF_REPO"):
             self.assertEqual(e2e.APPS["arcade.shelf"]["dir"], e2e.CODING / "C++/Arcade-Shelf")
 

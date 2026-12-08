@@ -73,7 +73,7 @@ crate implements this behind the `engines` feature.
 
 One file per app: `<registry>/<arcade-id>.json`. Canonical IDs:
 `arcade.box`, `arcade.lens`, `arcade.look`, `arcade.wheel`,
-`arcade.clipboard`, `arcade.tools`, `arcade.shelf`, `arcade.find`. They are separate from platform bundle
+`arcade.clipboard`, `arcade.tools`, `arcade.shelf`, `arcade.find`, `arcade.control`. They are separate from platform bundle
 IDs, which never change.
 
 ```jsonc

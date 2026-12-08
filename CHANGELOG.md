@@ -5,6 +5,22 @@ and versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.3.0] — 2026-12-08
+
+### Added
+
+- **Arcade Control** (`arcade.control`, `dev.arcade.Control`) joins the fleet: its name, tagline, releases page,
+  peer descriptions (Rust and Qt), accent colour and glyph in the design tokens (`design/generate.py`), its default
+  shortcut in `design/shortcuts.json`, its folders in `spec/app-dirs.json`, and its budgets: PERF-1 8/12 MB for its
+  shortcut keeper and a perf row in `tools/fleet/budgets.json`.
+- **On-demand profile** (ARCADE_APP.md): an app that declares `X-Arcade-Lifetime=on-demand` in its desktop entry
+  starts on a shortcut and exits when hidden. `arcade-link conformance` then needs no symbolic tray icon (ID-3) and
+  reports UI-3 as not applicable.
+
+### Changed
+
+- `ids::APPS` has eight entries (Control last), so Connected apps pages list Control.
+
 ## [1.2.0] — 2026-12-02
 
 ### Added

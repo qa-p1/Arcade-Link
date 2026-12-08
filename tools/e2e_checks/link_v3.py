@@ -19,7 +19,9 @@ def seven_watchers_hand_back_after_crash_and_restart_without_flash(s):
     with contextlib.ExitStack() as owned:
         host = owned.enter_context(LinesProcess(CLI, ["tray", "host"], env))
         host.expect("ready")
-        watchers = {app: owned.enter_context(LinesProcess(CLI, ["tray", app], env)) for app in APP_IDS}
+        # On-demand apps (Control) have no tray.
+        trays = [app for app in APP_IDS if not APPS[app].get("on_demand")]
+        watchers = {app: owned.enter_context(LinesProcess(CLI, ["tray", app], env)) for app in trays}
         for watcher in watchers.values():
             watcher.expect("hosted")
         host.command("exclude find")

@@ -56,7 +56,7 @@ pub fn run(args: &[String]) -> Result<(), String> {
         (target.clone(), binary)
     };
     let package = target.is_file();
-    static_checks(&tree, package, &mut report);
+    let on_demand = static_checks(&tree, package, &mut report);
     match &binary {
         Some(b) => runtime_checks(b, &scratch, &mut report),
         None => {
@@ -66,7 +66,11 @@ pub fn run(args: &[String]) -> Result<(), String> {
         }
     }
     for id in ["RT-1", "RT-2", "RT-3", "RT-4", "RT-5", "RT-6", "UI-1", "UI-2", "UI-3", "PERF-1", "PERF-2"] {
-        report.add(id, Status::Skip, "desktop harness check (desktop-e2e.yml)");
+        if id == "UI-3" && on_demand {
+            report.add(id, Status::Skip, "not applicable: on-demand app, no tray (ARCADE_APP.md on-demand profile)");
+        } else {
+            report.add(id, Status::Skip, "desktop harness check (desktop-e2e.yml)");
+        }
     }
     let _ = std::fs::remove_dir_all(&scratch);
 
@@ -124,7 +128,13 @@ fn name_of(p: &Path) -> String {
     p.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default()
 }
 
-fn static_checks(root: &Path, package: bool, r: &mut Report) {
+/// The app's desktop entry declares the on-demand profile (`X-Arcade-Lifetime=on-demand`).
+fn declares_on_demand(desktop_entries: &[&PathBuf]) -> bool {
+    desktop_entries.iter().any(|p| std::fs::read_to_string(p).unwrap_or_default().lines().any(|l| l.trim().replace(' ', "") == "X-Arcade-Lifetime=on-demand"))
+}
+
+/// Returns whether the app declares the on-demand profile.
+fn static_checks(root: &Path, package: bool, r: &mut Report) -> bool {
     let mut files = Vec::new();
     walk(root, &mut files, 0);
     let names: Vec<String> = files.iter().map(|p| name_of(p)).collect();
@@ -157,8 +167,17 @@ fn static_checks(root: &Path, package: bool, r: &mut Report) {
     // ID-3: an app icon and a symbolic tray icon.
     let icon = names.iter().any(|n| n.starts_with("dev.arcade.") && (n.ends_with(".svg") || n.ends_with(".png")));
     // Packages may compile the tray icon into the binary; repositories must carry it.
-    let symbolic = package || names.iter().any(|n| n.contains("symbolic") && n.ends_with(".svg"));
-    r.check("ID-3", icon && symbolic, "app icon and symbolic tray icon", format!("app icon dev.arcade.<Name>.svg/png: {icon}, symbolic tray icon: {symbolic}"));
+    let entries: Vec<&PathBuf> = files
+        .iter()
+        .filter(|p| {
+            let n = name_of(p);
+            n.starts_with("dev.arcade.") && n.ends_with(".desktop")
+        })
+        .collect();
+    let on_demand = declares_on_demand(&entries);
+    let symbolic = package || on_demand || names.iter().any(|n| n.contains("symbolic") && n.ends_with(".svg"));
+    let pass = if on_demand { "app icon (on-demand: no tray icon needed)" } else { "app icon and symbolic tray icon" };
+    r.check("ID-3", icon && symbolic, pass, format!("app icon dev.arcade.<Name>.svg/png: {icon}, symbolic tray icon: {symbolic}"));
 
     // REPO-1: licence, notices, security policy, changelog.
     let has = |pred: &dyn Fn(&str) -> bool| names.iter().any(|n| pred(n));
@@ -186,7 +205,7 @@ fn static_checks(root: &Path, package: bool, r: &mut Report) {
         for id in ["REPO-2", "REL-1", "REL-2", "LINK-2"] {
             r.add(id, Status::Skip, "repository check; run against the repo");
         }
-        return;
+        return on_demand;
     }
 
     // REPO-2: dependency audit, licence check and update bot.
@@ -240,6 +259,7 @@ fn static_checks(root: &Path, package: bool, r: &mut Report) {
     } else {
         r.check("LINK-2", bad.is_empty(), "Arcade Link pinned by a v1 tag", format!("not pinned to a v1 tag: {bad:?}"));
     }
+    on_demand
 }
 
 /// Steps that run `apt-get`, `curl`, `wget`, `pip install` or `npm ci` without a
@@ -433,6 +453,25 @@ mod tests {
         assert!(!is_allowed_path(".config/arcade-look/settings.json"));
         assert!(!is_allowed_path(".local/share/dev.arcade.Look/x"));
         assert!(!is_allowed_path(".config/autostart/dev.arcade.Look.desktop"));
+    }
+
+    #[test]
+    fn on_demand_apps_need_no_tray_icon() {
+        let d = tempdir("on-demand-test").unwrap();
+        std::fs::write(d.join("dev.arcade.Demo.svg"), "<svg/>").unwrap();
+        let entry = d.join("dev.arcade.Demo.desktop");
+        let id3 = |r: &Report| r.0.iter().find(|(id, _, _)| id == "ID-3").map(|(_, s, _)| *s);
+        std::fs::write(&entry, "[Desktop Entry]\nName=Demo\n").unwrap();
+        let mut r = Report(Vec::new());
+        assert!(!static_checks(&d, true, &mut r));
+        let mut r = Report(Vec::new());
+        assert!(!static_checks(&d, false, &mut r));
+        assert_eq!(id3(&r), Some(Status::Fail));
+        std::fs::write(&entry, "[Desktop Entry]\nName=Demo\nX-Arcade-Lifetime=on-demand\n").unwrap();
+        let mut r = Report(Vec::new());
+        assert!(static_checks(&d, false, &mut r));
+        assert_eq!(id3(&r), Some(Status::Pass));
+        let _ = std::fs::remove_dir_all(&d);
     }
 
     #[test]

@@ -147,7 +147,7 @@ mod tests {
         let root = std::env::temp_dir().join(format!("arcade-diag-{}", std::process::id()));
         let mut h = Header::new("arcade.shelf", "0.4.0", "beta");
         h.peers_from(&Locations::under(&root));
-        assert_eq!(h.peers.len(), 7);
+        assert_eq!(h.peers.len(), 8);
         assert!(h.peers.iter().all(|(id, state)| id != "arcade.shelf" && state == "not installed"));
         let _ = std::fs::remove_dir_all(root);
     }
