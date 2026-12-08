@@ -80,7 +80,7 @@
     },
     {
       "accepts": [
-        "file/folder"
+        "folder/reference"
       ],
       "available": true,
       "effects": [],
