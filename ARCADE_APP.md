@@ -91,6 +91,7 @@ shows its window and exits when the window is hidden and no job is running. It d
 | RT-7 | Applies to the shortcut keeper and any opt-in resident mode. |
 | PERF-1 | The background row is what stays resident with default settings: at most a small shortcut keeper (none where the desktop runs the shortcut itself, e.g. Windows Start-menu hotkeys). Window-open memory is capped by the app's spec. |
 | CLI-5 | `--background` starts the shortcut keeper; `--quit` stops the running instance and the keeper. |
+| Link | The manifest's `launch.background` is a windowless start that serves Link (Control: `--serve`), not the keeper. A peer's interactive action starts it and it opens the window asked for. With nothing asked within 20 s, it exits. Headless actions run one-shot through `launch.invoke`. |
 
 `arcade-link conformance` reads the desktop entry and applies the table: ID-3 without the tray icon and UI-3 reported
 as not applicable.

@@ -4,7 +4,7 @@
   "version": "0.1.0-mock",
   "launch": {
     "background": [
-      "--background"
+      "--serve"
     ],
     "invoke": [
       "--arcade-invoke"
@@ -41,7 +41,9 @@
       "version": 1
     },
     {
-      "accepts": [],
+      "accepts": [
+        "text/plain"
+      ],
       "available": true,
       "effects": [],
       "id": "control.processes",
