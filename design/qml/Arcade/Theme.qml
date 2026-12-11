@@ -160,4 +160,21 @@ QtObject {
     readonly property int tooltipDelay: 500
     readonly property int toastTimeout: 5000
     readonly property int copiedTimeout: 1500
+    // Motion spec v2 (STANDARD.md §4.1): overlay and popover enter, exit, press, hover.
+    // Keyboard-driven changes (selection, filtering) are never animated.
+    readonly property int durationOverlayIn: reducedMotion ? 0 : 160
+    readonly property int durationOverlayOut: reducedMotion ? 0 : 100
+    readonly property int durationPopoverIn: reducedMotion ? 0 : 140
+    readonly property int durationPress: reducedMotion ? 0 : 120
+    readonly property int durationHoverIn: reducedMotion ? 0 : 80
+    readonly property real overlayFromScale: 0.97
+    readonly property real popoverFromScale: 0.96
+    readonly property real pressScale: 0.97
+    // cubic-bezier(0.23, 1, 0.32, 1), for Easing.BezierSpline.
+    readonly property var easeOut: [0.23, 1, 0.32, 1, 1, 1]
+    // Drag, drop and reorder: SpringAnimation { spring: Theme.springSpring; damping: Theme.springDamping }
+    // settles in about 200 ms without visible overshoot. Under reduced motion, set the value directly.
+    readonly property real springSpring: 6.5
+    readonly property real springDamping: 0.5
+    readonly property int durationSpring: reducedMotion ? 0 : 200
 }

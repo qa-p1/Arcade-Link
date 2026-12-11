@@ -297,6 +297,33 @@ pub fn prefers_dark_from(color_scheme: Option<&str>, gtk_theme_env: Option<&str>
     })
 }
 
+/// Progress along a CSS `cubic-bezier(x1, y1, x2, y2)` curve (`curve` is
+/// `[x1, y1, x2, y2]`, e.g. [`motion::EASE_OUT`]) at time `t` in 0..=1, for
+/// egui and softbuffer surfaces that have no easing of their own
+/// (STANDARD.md §4.1). `t` is clamped; the result is 0 at 0 and 1 at 1.
+pub fn ease(curve: [f32; 4], t: f32) -> f32 {
+    let [x1, y1, x2, y2] = curve;
+    let t = t.clamp(0.0, 1.0);
+    if t <= 0.0 || t >= 1.0 {
+        return t;
+    }
+    let at = |p1: f32, p2: f32, s: f32| {
+        let u = 1.0 - s;
+        3.0 * u * u * s * p1 + 3.0 * u * s * s * p2 + s * s * s
+    };
+    // x(s) is monotonic for x1, x2 in 0..=1: bisect for the s where x(s) = t.
+    let (mut lo, mut hi) = (0.0f32, 1.0f32);
+    for _ in 0..32 {
+        let mid = 0.5 * (lo + hi);
+        if at(x1, x2, mid) < t {
+            lo = mid;
+        } else {
+            hi = mid;
+        }
+    }
+    at(y1, y2, 0.5 * (lo + hi))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -397,5 +424,24 @@ mod tests {
         let font = inter_font_bytes();
         assert_eq!(&font[..4], &[0, 1, 0, 0]);
         assert!(font.len() > 500_000);
+    }
+
+    #[test]
+    fn ease_follows_the_motion_v2_curve() {
+        assert_eq!(ease(motion::EASE_OUT, 0.0), 0.0);
+        assert_eq!(ease(motion::EASE_OUT, 1.0), 1.0);
+        assert_eq!(ease(motion::EASE_OUT, -1.0), 0.0);
+        assert_eq!(ease(motion::EASE_OUT, 2.0), 1.0);
+        assert!((ease([0.0, 0.0, 1.0, 1.0], 0.5) - 0.5).abs() < 1e-4);
+        // Reference values from a bisection solve of cubic-bezier(0.23, 1, 0.32, 1).
+        assert!((ease(motion::EASE_OUT, 0.1) - 0.3981).abs() < 1e-3);
+        assert!((ease(motion::EASE_OUT, 0.5) - 0.9660).abs() < 1e-3);
+        assert!((ease(motion::EASING, 0.25) - 0.6072).abs() < 1e-3);
+        let mut last = 0.0;
+        for i in 0..=100 {
+            let v = ease(motion::EASE_OUT, i as f32 / 100.0);
+            assert!(v >= last, "monotonic at {i}");
+            last = v;
+        }
     }
 }

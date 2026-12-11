@@ -98,6 +98,64 @@ def colour_tokens(tokens: dict):
             yield f"accent.{app}.soft.{key}", accent["soft"][key]
 
 
+def spring_step_response(stiffness: float, damping: float, mass: float, dt: float = 1e-4, seconds: float = 1.0) -> tuple[float | None, float]:
+    """(time to stay within 2 % of the target, overshoot) of a unit step on the continuous spring."""
+    x = v = t = peak = 0.0
+    settle = None
+    while t < seconds:
+        v += (stiffness * (1 - x) - damping * v) / mass * dt
+        x += v * dt
+        t += dt
+        peak = max(peak, x)
+        settle = None if abs(1 - x) > 0.02 else (settle if settle is not None else t)
+    return settle, peak - 1
+
+
+def qml_spring_step_response(spring: float, damping: float, seconds: float = 1.0) -> tuple[float | None, float]:
+    """The same for Qt's SpringAnimation, which steps every 16 ms: v += spring*diff - damping*v."""
+    x = v = peak = 0.0
+    settle = None
+    for step in range(int(seconds / 0.016)):
+        v = v + spring * (1 - x) - damping * v
+        x += v * 0.016
+        peak = max(peak, x)
+        t = (step + 1) * 0.016
+        settle = None if abs(1 - x) > 0.02 else (settle if settle is not None else t)
+    return settle, peak - 1
+
+
+def validate_motion(tokens: dict) -> list[str]:
+    """Motion spec v2 (STANDARD.md §4.1): the rules the values must keep."""
+    m, errors = tokens["motion"], []
+    if m["keyboard"] != 0:
+        errors.append(f"motion.keyboard is {m['keyboard']}: keyboard-driven changes are never animated (0)")
+    if not m["popover-in-min"] <= m["popover-in"] <= m["popover-in-max"]:
+        errors.append(f"motion.popover-in {m['popover-in']} is outside {m['popover-in-min']}-{m['popover-in-max']} ms")
+    for name in ("overlay-from-scale", "popover-from-scale", "press-scale"):
+        if not 0.9 <= m[name] < 1:
+            errors.append(f"motion.{name} {m[name]} must be in [0.9, 1): never scale from 0")
+    if m["overlay-out"] > m["overlay-in"]:
+        errors.append("motion.overlay-out must not be longer than overlay-in")
+    if not re.fullmatch(r"cubic-bezier\((?:[0-9.]+, ){3}[0-9.]+\)", m["ease-out"]):
+        errors.append(f"motion.ease-out {m['ease-out']!r} is not cubic-bezier(x1, y1, x2, y2)")
+    spring = m["spring"]
+    target = spring["settle"] / 1000
+    for label, (settle, overshoot) in (
+        ("spring", spring_step_response(spring["stiffness"], spring["damping"], spring["mass"])),
+        ("spring.qml", qml_spring_step_response(spring["qml"]["spring"], spring["qml"]["damping"])),
+    ):
+        if overshoot > spring["max-overshoot"]:
+            errors.append(f"motion.{label} overshoots {overshoot:.1%}, more than {spring['max-overshoot']:.0%}")
+        if settle is None or abs(settle - target) > 0.025:
+            errors.append(f"motion.{label} settles in {settle and round(settle * 1000)} ms, not about {spring['settle']} ms")
+    return errors
+
+
+def bezier(value: str) -> list[str]:
+    """'cubic-bezier(0.23, 1, 0.32, 1)' -> ['0.23', '1', '0.32', '1']."""
+    return [part.strip() for part in value[value.index("(") + 1:value.rindex(")")].split(",")]
+
+
 def validate(tokens: dict, shortcuts: dict, components: str) -> list[str]:
     errors = []
     for name, value in colour_tokens(tokens):
@@ -370,6 +428,12 @@ def accent_vars(tokens: dict, app: str, theme: str) -> str:
     return f"--accent: {accent[theme]}; --accent-text: {accent['text'][theme]}; --accent-soft: {accent['soft'][theme]}; --accent-ink: {accent_ink(tokens, app, theme)};"
 
 
+def css_motion_v2(m: dict) -> list[tuple[str, int]]:
+    return [("--dur-overlay-in", m["overlay-in"]), ("--dur-overlay-out", m["overlay-out"]), ("--dur-popover-in", m["popover-in"]),
+            ("--dur-press", m["press"]), ("--dur-hover-in", m["hover-in"]), ("--dur-spring", m["spring"]["settle"]),
+            ("--dur-keyboard", m["keyboard"])]
+
+
 def emit_css(tokens: dict, components: str) -> str:
     out = [f"/* {HEADER}\n   Arcade kit stylesheet: tokens, light/dark themes, [data-app] accents and\n   the shared components. Set <html data-app=\"arcade.<app>\"> for the app's\n   accent and data-theme=\"light|dark\" to override the system theme. */", ""]
     out.append(":root {")
@@ -399,7 +463,13 @@ def emit_css(tokens: dict, components: str) -> str:
     out.append(f"  --icon: {px(ic['size'])}; --icon-sm: {px(ic['size-sm'])}; --icon-tile: {px(ic['size-tile'])}; --icon-tile-lg: {px(ic['size-tile-lg'])}; --icon-stroke: {fmt(ic['stroke'])};")
     m = tokens["motion"]
     out.append(f"  --dur-fast: {m['fast']}ms; --dur-base: {m['base']}ms; --dur-slow: {m['slow']}ms; --ease: {m['easing']};")
+    out.append("  /* Motion spec v2 (STANDARD.md §4.1). */")
+    out.append("  " + " ".join(f"{var}: {value}ms;" for var, value in css_motion_v2(m)))
+    out.append(f"  --ease-out: {m['ease-out']}; --scale-overlay-from: {fmt(m['overlay-from-scale'])}; --scale-popover-from: {fmt(m['popover-from-scale'])}; --scale-press: {fmt(m['press-scale'])};")
     out.append("}")
+    zero = " ".join(f"{var}: 0ms;" for var, _ in css_motion_v2(m))
+    out.append(f"@media (prefers-reduced-motion: reduce) {{ :root {{ {zero} }} }}")
+    out.append(f"html[data-motion=\"reduced\"] {{ {zero} }}")
     dark = ["html[data-theme=\"dark\"] {"] + css_vars(tokens, "dark") + ["  " + accent_vars(tokens, "arcade.tools", "dark"), "}"]
     out += dark
     out.append("@media (prefers-color-scheme: dark) {")
@@ -522,6 +592,22 @@ def emit_qml_theme(tokens: dict) -> str:
     lines.append(f"    readonly property int tooltipDelay: {m['tooltip-delay']}")
     lines.append(f"    readonly property int toastTimeout: {m['toast']}")
     lines.append(f"    readonly property int copiedTimeout: {m['copied']}")
+    lines.append("    // Motion spec v2 (STANDARD.md §4.1): overlay and popover enter, exit, press, hover.")
+    lines.append("    // Keyboard-driven changes (selection, filtering) are never animated.")
+    for prop, key in (("durationOverlayIn", "overlay-in"), ("durationOverlayOut", "overlay-out"), ("durationPopoverIn", "popover-in"),
+                      ("durationPress", "press"), ("durationHoverIn", "hover-in")):
+        lines.append(f"    readonly property int {prop}: reducedMotion ? 0 : {m[key]}")
+    lines.append(f"    readonly property real overlayFromScale: {fmt(m['overlay-from-scale'])}")
+    lines.append(f"    readonly property real popoverFromScale: {fmt(m['popover-from-scale'])}")
+    lines.append(f"    readonly property real pressScale: {fmt(m['press-scale'])}")
+    lines.append(f"    // {m['ease-out']}, for Easing.BezierSpline.")
+    lines.append(f"    readonly property var easeOut: [{', '.join(bezier(m['ease-out']))}, 1, 1]")
+    sp = m["spring"]
+    lines.append(f"    // Drag, drop and reorder: SpringAnimation {{ spring: Theme.springSpring; damping: Theme.springDamping }}")
+    lines.append(f"    // settles in about {sp['settle']} ms without visible overshoot. Under reduced motion, set the value directly.")
+    lines.append(f"    readonly property real springSpring: {fmt(sp['qml']['spring'])}")
+    lines.append(f"    readonly property real springDamping: {fmt(sp['qml']['damping'])}")
+    lines.append(f"    readonly property int durationSpring: reducedMotion ? 0 : {sp['settle']}")
     lines.append("}")
     return "\n".join(lines) + "\n"
 
@@ -658,6 +744,22 @@ def emit_dart_theme(tokens: dict) -> str:
     L.append(f"  static const Duration tooltipDelay = Duration(milliseconds: {m['tooltip-delay']});")
     L.append(f"  static const Duration toast = Duration(milliseconds: {m['toast']});")
     L.append(f"  static const Duration copied = Duration(milliseconds: {m['copied']});")
+    L.append("  // Motion spec v2 (STANDARD.md §4.1). Use [motion] so reduced motion gives Duration.zero.")
+    for name, key in (("overlayIn", "overlay-in"), ("overlayOut", "overlay-out"), ("popoverIn", "popover-in"),
+                      ("press", "press"), ("hoverIn", "hover-in")):
+        L.append(f"  static const Duration {name} = Duration(milliseconds: {m[key]});")
+    L.append(f"  static const Duration spring = Duration(milliseconds: {m['spring']['settle']});")
+    L.append(f"  static const Curve easeOut = Cubic({', '.join(bezier(m['ease-out']))});")
+    L.append(f"  static const double overlayFromScale = {fmt(m['overlay-from-scale'])};")
+    L.append(f"  static const double popoverFromScale = {fmt(m['popover-from-scale'])};")
+    L.append(f"  static const double pressScale = {fmt(m['press-scale'])};")
+    L.append("  /// SpringDescription(mass: springMass, stiffness: springStiffness, damping: springDamping).")
+    L.append(f"  static const double springMass = {fmt(m['spring']['mass'])};")
+    L.append(f"  static const double springStiffness = {fmt(m['spring']['stiffness'])};")
+    L.append(f"  static const double springDamping = {fmt(m['spring']['damping'])};")
+    L.append("  /// [duration], or zero when the platform asks for reduced motion.")
+    L.append("  static Duration motion(BuildContext context, Duration duration) =>")
+    L.append("      (MediaQuery.maybeOf(context)?.disableAnimations ?? false) ? Duration.zero : duration;")
     L.append(f"  static const String fontFamily = '{tokens['type']['family']['sans']}';")
     L.append("  static const List<String> monoFallback = <String>['JetBrains Mono', 'Cascadia Mono', 'Menlo', 'Consolas', 'monospace'];")
     emoji = ", ".join(f"'{f}'" for f in tokens['type']['family']['emoji'])
@@ -1099,6 +1201,17 @@ def emit_rust_tokens(tokens: dict, icons: dict) -> str:
     for name in ("fast", "base", "slow", "tooltip-delay", "toast", "copied"):
         L.append(f"    pub const {snake(name).upper()}_MS: u64 = {m[name]};")
     L.append("    pub const EASING: [f32; 4] = [0.2, 0.0, 0.0, 1.0];")
+    L.append("    // Motion spec v2 (STANDARD.md §4.1). Keyboard-driven changes are never animated.")
+    for name in ("overlay-in", "overlay-out", "popover-in", "popover-in-min", "popover-in-max", "press", "hover-in", "keyboard"):
+        L.append(f"    pub const {snake(name).upper()}_MS: u64 = {m[name]};")
+    L.append(f"    pub const SPRING_SETTLE_MS: u64 = {m['spring']['settle']};")
+    rust_float = lambda v: (fmt(v) if "." in fmt(v) else fmt(v) + ".0")
+    L.append(f"    pub const EASE_OUT: [f32; 4] = [{', '.join(rust_float(float(p)) for p in bezier(m['ease-out']))}];")
+    for name in ("overlay-from-scale", "popover-from-scale", "press-scale"):
+        L.append(f"    pub const {snake(name).upper()}: f32 = {rust_float(m[name])};")
+    for name in ("stiffness", "damping", "mass"):
+        L.append(f"    pub const SPRING_{name.upper()}: f32 = {rust_float(m['spring'][name])};")
+    L.append(f"    pub const SPRING_MAX_OVERSHOOT: f32 = {rust_float(m['spring']['max-overshoot'])};")
     L.append("}")
     L.append("")
     L.append("/// The Arcade icon set as flat path operations on the 24×24 grid:")
@@ -1187,6 +1300,7 @@ def outputs() -> dict[Path, str]:
     dirs = json.loads((ROOT / "spec/app-dirs.json").read_text(encoding="utf-8"))
     components = (DESIGN / "css/components.css").read_text(encoding="utf-8")
     errors, used = validate(tokens, shortcuts, components)
+    errors = list(errors) + validate_motion(tokens)
     if errors:
         raise TokenError("\n".join(errors))
     for name, d, _ in icon_entries(icons):

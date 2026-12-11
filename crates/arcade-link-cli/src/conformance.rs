@@ -65,13 +65,7 @@ pub fn run(args: &[String]) -> Result<(), String> {
             }
         }
     }
-    for id in ["RT-1", "RT-2", "RT-3", "RT-4", "RT-5", "RT-6", "UI-1", "UI-2", "UI-3", "PERF-1", "PERF-2"] {
-        if id == "UI-3" && on_demand {
-            report.add(id, Status::Skip, "not applicable: on-demand app, no tray (ARCADE_APP.md on-demand profile)");
-        } else {
-            report.add(id, Status::Skip, "desktop harness check (desktop-e2e.yml)");
-        }
-    }
+    harness_checks(on_demand, &mut report);
     let _ = std::fs::remove_dir_all(&scratch);
 
     let failed = report.0.iter().filter(|(_, s, _)| *s == Status::Fail).count();
@@ -88,6 +82,19 @@ pub fn run(args: &[String]) -> Result<(), String> {
         return Err(format!("{failed} conformance check(s) failed"));
     }
     Ok(())
+}
+
+/// Rules checked only in the desktop harness, reported here as SKIP. PERF-3 is
+/// advisory: listed so apps see it, never a failure until ARCADE_APP.md makes it a MUST.
+fn harness_checks(on_demand: bool, report: &mut Report) {
+    for id in ["RT-1", "RT-2", "RT-3", "RT-4", "RT-5", "RT-6", "UI-1", "UI-2", "UI-3", "PERF-1", "PERF-2"] {
+        if id == "UI-3" && on_demand {
+            report.add(id, Status::Skip, "not applicable: on-demand app, no tray (ARCADE_APP.md on-demand profile)");
+        } else {
+            report.add(id, Status::Skip, "desktop harness check (desktop-e2e.yml)");
+        }
+    }
+    report.add("PERF-3", Status::Skip, "advisory, not enforced yet: shortcut to first painted frame <= 100 ms p95 per overlay");
 }
 
 fn tempdir(name: &str) -> Result<PathBuf, String> {
@@ -472,6 +479,20 @@ mod tests {
         assert!(static_checks(&d, false, &mut r));
         assert_eq!(id3(&r), Some(Status::Pass));
         let _ = std::fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn perf3_is_reported_as_advisory_and_never_fails() {
+        for on_demand in [false, true] {
+            let mut r = Report(Vec::new());
+            harness_checks(on_demand, &mut r);
+            let perf3 = r.0.iter().find(|(id, _, _)| id == "PERF-3").expect("PERF-3 listed");
+            assert_eq!(perf3.1, Status::Skip);
+            assert!(perf3.2.contains("advisory"), "{}", perf3.2);
+            assert!(r.0.iter().all(|(_, s, _)| *s != Status::Fail));
+            let ui3 = r.0.iter().find(|(id, _, _)| id == "UI-3").unwrap();
+            assert_eq!(ui3.2.contains("on-demand"), on_demand);
+        }
     }
 
     #[test]
