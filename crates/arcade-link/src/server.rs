@@ -410,6 +410,7 @@ impl Server {
     ) -> std::io::Result<Server> {
         let loc = &config.locations;
         paths::ensure_private_dir(&loc.runtime)?;
+        let _ = endpoint::prune_stale(loc);
         if crate::client::probe(loc, &config.app.id, &config.app).is_some() {
             return Err(std::io::Error::new(std::io::ErrorKind::AddrInUse, format!("{} is already serving the Link", config.app.id)));
         }

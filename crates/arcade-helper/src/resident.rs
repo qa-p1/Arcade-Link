@@ -101,9 +101,10 @@ struct Store {
     jobs: Vec<Record>,
     next: u64,
     revision: u64,
-    /// Progress windows waiting in `helper.jobs` right now, and when one last asked.
+    /// Progress windows waiting in `helper.jobs` right now, and when one last asked or was spawned.
     ui_waiting: usize,
     ui_seen: Option<Instant>,
+    ui_spawned: Option<Instant>,
 }
 
 /// Shared between the Link handler and the worker.
@@ -201,10 +202,16 @@ impl Resident {
             ..JobView::default()
         };
         store.jobs.push(Record { view, spec, queued_at: Instant::now(), cancel: Arc::new(AtomicBool::new(false)), answer: None });
-        let show = store.ui_waiting == 0 && store.ui_seen.is_none_or(|t| t.elapsed() > Duration::from_secs(3));
+        let should_spawn = self.spawn_windows.load(Ordering::Relaxed)
+            && store.ui_waiting == 0
+            && store.ui_seen.is_none_or(|t| t.elapsed() > Duration::from_secs(3))
+            && store.ui_spawned.is_none_or(|t| t.elapsed() > Duration::from_secs(5));
+        if should_spawn {
+            store.ui_spawned = Some(Instant::now());
+        }
         self.bump(&mut store);
         drop(store);
-        if show && self.spawn_windows.load(Ordering::Relaxed) {
+        if should_spawn {
             client::spawn_detached(&self.exe.to_string_lossy(), &["progress".to_string()]).ok();
         }
         Ok(id)

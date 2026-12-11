@@ -21,11 +21,17 @@ use crate::resident::{self, JobView, RunSpec};
 
 const KIT_ID: &str = "arcade.tools";
 
+fn window_icon() -> Option<egui::IconData> {
+    eframe::icon_data::from_png_bytes(include_bytes!("../../../design/app-icons/tools/png/64.png")).ok()
+}
+
 fn options(title: &str, size: [f32; 2]) -> eframe::NativeOptions {
-    eframe::NativeOptions {
-        viewport: egui::ViewportBuilder::default().with_title(title).with_app_id("dev.arcade.helper").with_inner_size(size).with_min_inner_size([320.0, 200.0]),
-        ..Default::default()
+    let mut viewport =
+        egui::ViewportBuilder::default().with_title(title).with_app_id("dev.arcade.helper").with_inner_size(size).with_min_inner_size([320.0, 200.0]);
+    if let Some(icon) = window_icon() {
+        viewport = viewport.with_icon(icon);
     }
+    eframe::NativeOptions { viewport, ..Default::default() }
 }
 
 fn kit(ui: &Ui) -> Kit {
@@ -529,5 +535,18 @@ fn follow(locations: Locations, exe: PathBuf, shared: Arc<Mutex<Shared>>, ctx: e
                 std::thread::sleep(Duration::from_millis(500));
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn helper_window_icon_decodes_cleanly() {
+        let icon = window_icon().expect("Arcade Tools 64px PNG should decode");
+        assert_eq!(icon.width, 64);
+        assert_eq!(icon.height, 64);
+        assert_eq!(icon.rgba.len(), 64 * 64 * 4);
     }
 }

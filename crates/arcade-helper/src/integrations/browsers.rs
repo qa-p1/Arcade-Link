@@ -98,27 +98,55 @@ pub fn found(os: &str, home: &Home) -> Vec<Browser> {
     known(os, home).into_iter().filter(Browser::installed).collect()
 }
 
+/// Registry vendor prefix for a known Windows browser name (`found("windows", ...)`).
+fn windows_vendor(name: &str) -> Option<&'static str> {
+    match name {
+        "Chrome" => Some(r"Software\Google\Chrome"),
+        "Chromium" => Some(r"Software\Chromium"),
+        "Brave" => Some(r"Software\BraveSoftware\Brave-Browser"),
+        "Edge" => Some(r"Software\Microsoft\Edge"),
+        "Vivaldi" => Some(r"Software\Vivaldi"),
+        "Firefox" | "Zen" => Some(r"Software\Mozilla"),
+        _ => None,
+    }
+}
+
+/// Full `HKCU`-relative NativeMessagingHosts registry key for a Windows browser name.
+pub fn windows_registry_key(name: &str) -> Option<String> {
+    windows_vendor(name).map(|vendor| format!(r"{vendor}\NativeMessagingHosts\{}", ids::HOST_NAME))
+}
+
 /// The plan for `os` ("linux", "macos", "windows").
 pub fn plan_for(os: &str, exe: &Path, home: &Home) -> Plan {
     let mut plan = Plan::default();
     let file = format!("{}.json", ids::HOST_NAME);
     if os == "windows" {
-        // Windows finds the host through the registry; the manifests live next to the helper's data. Zen reads
-        // Mozilla's key (its vendor is Mozilla).
-        let dir = home.app_data.join("Arcade").join("helper");
-        for (name, chromium) in [("chromium", true), ("firefox", false)] {
-            plan.files.push(File { path: dir.join(format!("{name}.json")), contents: manifest(exe, chromium), executable: false });
+        // Windows finds the host through the registry; the manifests live next to the helper's data.
+        // Only write keys and manifests for browsers whose user data folder actually exists.
+        // Zen reads Mozilla's key (its vendor is Mozilla).
+        let installed = found("windows", home);
+        if installed.is_empty() {
+            return plan;
         }
-        for (vendor, chromium) in [
-            (r"Software\Google\Chrome", true),
-            (r"Software\Chromium", true),
-            (r"Software\BraveSoftware\Brave-Browser", true),
-            (r"Software\Microsoft\Edge", true),
-            (r"Software\Vivaldi", true),
-            (r"Software\Mozilla", false),
-        ] {
-            let key = format!(r"{vendor}\NativeMessagingHosts\{}", ids::HOST_NAME);
-            let path = dir.join(if chromium { "chromium.json" } else { "firefox.json" });
+        let dir = home.app_data.join("Arcade").join("helper");
+        let has_chromium = installed.iter().any(|b| b.chromium);
+        let has_firefox = installed.iter().any(|b| !b.chromium);
+        if has_chromium {
+            plan.files.push(File { path: dir.join("chromium.json"), contents: manifest(exe, true), executable: false });
+        }
+        if has_firefox {
+            plan.files.push(File { path: dir.join("firefox.json"), contents: manifest(exe, false), executable: false });
+        }
+        let mut seen_keys: Vec<String> = Vec::new();
+        for b in installed {
+            let Some(key) = windows_registry_key(b.name) else {
+                continue;
+            };
+            if seen_keys.contains(&key) {
+                continue;
+            }
+            seen_keys.push(key.clone());
+            let path = dir.join(if b.chromium { "chromium.json" } else { "firefox.json" });
             plan.registry_roots.push(key.clone());
             plan.registry.push(RegKey { path: key, values: vec![(String::new(), path.to_string_lossy().into_owned())] });
         }
@@ -195,11 +223,39 @@ mod tests {
     }
 
     #[test]
-    fn windows_uses_the_registry() {
-        let home = Home::under(Path::new("C:/Users/u"));
-        let plan = plan_for("windows", Path::new(r"C:\Arcade\arcade-helper.exe"), &home);
-        assert_eq!(plan.files.len(), 2);
-        assert!(plan.registry.iter().any(|k| k.path == r"Software\Mozilla\NativeMessagingHosts\dev.arcade.helper" && k.values[0].1.ends_with("firefox.json")));
-        assert_eq!(plan.registry_roots.len(), 6);
+    fn windows_uses_the_registry_only_for_installed_browsers() {
+        let root = std::env::temp_dir().join(format!("arcade-helper-win-browsers-{}", std::process::id()));
+        std::fs::remove_dir_all(&root).ok();
+        let home = Home::under(&root);
+
+        // No installed browsers -> no manifests and no registry keys.
+        let empty = plan_for("windows", Path::new(r"C:\Arcade\arcade-helper.exe"), &home);
+        assert!(empty.files.is_empty());
+        assert!(empty.registry.is_empty());
+        assert!(empty.registry_roots.is_empty());
+
+        // Only Edge + Brave -> chromium.json only, no Chrome/Firefox/Vivaldi keys.
+        std::fs::create_dir_all(home.app_data.join("Microsoft/Edge/User Data")).unwrap();
+        std::fs::create_dir_all(home.app_data.join("BraveSoftware/Brave-Browser/User Data")).unwrap();
+        let chromium_only = plan_for("windows", Path::new(r"C:\Arcade\arcade-helper.exe"), &home);
+        assert_eq!(chromium_only.files.len(), 1);
+        assert!(chromium_only.files[0].path.ends_with("chromium.json"));
+        assert_eq!(
+            chromium_only.registry_roots,
+            vec![
+                r"Software\BraveSoftware\Brave-Browser\NativeMessagingHosts\dev.arcade.helper",
+                r"Software\Microsoft\Edge\NativeMessagingHosts\dev.arcade.helper",
+            ]
+        );
+
+        // Adding both Firefox and Zen emits firefox.json and a single deduplicated Mozilla key.
+        std::fs::create_dir_all(root.join("AppData/Roaming/Mozilla/Firefox")).unwrap();
+        std::fs::create_dir_all(root.join("AppData/Roaming/zen")).unwrap();
+        let both = plan_for("windows", Path::new(r"C:\Arcade\arcade-helper.exe"), &home);
+        assert_eq!(both.files.len(), 2);
+        assert!(both.registry.iter().any(|k| k.path == r"Software\Mozilla\NativeMessagingHosts\dev.arcade.helper" && k.values[0].1.ends_with("firefox.json")));
+        assert_eq!(both.registry_roots.len(), 3);
+        assert!(!both.registry_roots.iter().any(|k| k.contains("Google\\Chrome")));
+        std::fs::remove_dir_all(root).ok();
     }
 }

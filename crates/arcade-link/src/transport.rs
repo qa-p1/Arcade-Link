@@ -186,22 +186,41 @@ fn same_user(peer: Option<u32>, me: u32) -> bool {
 }
 
 pub(crate) fn listen(address: &str) -> io::Result<Listener> {
-    let name = address.to_fs_name::<GenericFilePath>()?;
-    let opts = ListenerOptions::new().name(name).try_overwrite(true).max_spin_time(Duration::from_millis(200));
     #[cfg(windows)]
-    let opts = {
-        use interprocess::os::windows::{local_socket::ListenerOptionsExt, security_descriptor::SecurityDescriptor};
-        // Owner (the current user) and SYSTEM only; nobody else may connect.
-        let sd = SecurityDescriptor::deserialize(widestring::u16cstr!("D:P(A;;GA;;;SY)(A;;GA;;;OW)"))?;
-        opts.security_descriptor(sd)
-    };
-    let listener = opts.create_sync()?;
-    #[cfg(unix)]
     {
-        use std::os::unix::fs::PermissionsExt;
-        let _ = std::fs::set_permissions(address, std::fs::Permissions::from_mode(0o600));
+        use interprocess::os::windows::{local_socket::ListenerOptionsExt, security_descriptor::SecurityDescriptor};
+        let deadline = std::time::Instant::now() + Duration::from_millis(200);
+        loop {
+            let name = address.to_fs_name::<GenericFilePath>()?;
+            // Owner (the current user) and SYSTEM only; nobody else may connect.
+            let sd = SecurityDescriptor::deserialize(widestring::u16cstr!("D:P(A;;GA;;;SY)(A;;GA;;;OW)"))?;
+            let opts = ListenerOptions::new().name(name).try_overwrite(true).max_spin_time(Duration::from_millis(200)).security_descriptor(sd);
+            match opts.create_sync() {
+                Ok(listener) => return Ok(listener),
+                // FILE_FLAG_FIRST_PIPE_INSTANCE returns ERROR_ACCESS_DENIED (PermissionDenied) when
+                // another instance owns the pipe or a predecessor's pipe handle is still closing.
+                Err(e) if e.kind() == io::ErrorKind::PermissionDenied => {
+                    if std::time::Instant::now() >= deadline {
+                        return Err(io::Error::new(io::ErrorKind::AddrInUse, e));
+                    }
+                    std::thread::sleep(Duration::from_millis(20));
+                }
+                Err(e) => return Err(e),
+            }
+        }
     }
-    Ok(listener)
+    #[cfg(not(windows))]
+    {
+        let name = address.to_fs_name::<GenericFilePath>()?;
+        let opts = ListenerOptions::new().name(name).try_overwrite(true).max_spin_time(Duration::from_millis(200));
+        let listener = opts.create_sync()?;
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            let _ = std::fs::set_permissions(address, std::fs::Permissions::from_mode(0o600));
+        }
+        Ok(listener)
+    }
 }
 
 /// Ends a served connection from the server side: its pending read fails and

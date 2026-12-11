@@ -68,6 +68,61 @@ pub fn list(locations: &Locations) -> Vec<String> {
     ids
 }
 
+/// Reports whether `pid` still refers to a live OS process.
+///
+/// Conservative on permission errors (returns `true`) so an endpoint owned by a
+/// process we cannot query is never deleted by mistake.
+pub fn pid_alive(pid: u32) -> bool {
+    if pid == 0 {
+        return false;
+    }
+    #[cfg(windows)]
+    {
+        use windows_sys::Win32::Foundation::{CloseHandle, ERROR_ACCESS_DENIED};
+        use windows_sys::Win32::System::Threading::{GetExitCodeProcess, OpenProcess, PROCESS_QUERY_LIMITED_INFORMATION};
+        const STILL_ACTIVE: u32 = 259;
+        // SAFETY: Win32 handle query with a valid access mask; handle is closed before returning.
+        let handle = unsafe { OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, 0, pid) };
+        if handle.is_null() {
+            return io::Error::last_os_error().raw_os_error() == Some(ERROR_ACCESS_DENIED as i32);
+        }
+        let mut code: u32 = 0;
+        let ok = unsafe { GetExitCodeProcess(handle, &mut code) } != 0;
+        unsafe { CloseHandle(handle) };
+        !ok || code == STILL_ACTIVE
+    }
+    #[cfg(unix)]
+    {
+        // SAFETY: signal 0 checks process existence without delivering a signal.
+        if unsafe { libc::kill(pid as libc::pid_t, 0) } == 0 {
+            return true;
+        }
+        io::Error::last_os_error().raw_os_error() == Some(libc::EPERM)
+    }
+    #[cfg(not(any(windows, unix)))]
+    {
+        true
+    }
+}
+
+/// Removes endpoint files in `locations.runtime` whose recorded process is no longer alive.
+/// Returns the number of stale endpoint files removed.
+pub fn prune_stale(locations: &Locations) -> usize {
+    let mut removed = 0;
+    for app_id in list(locations) {
+        let Ok(ep) = read(locations, &app_id) else {
+            continue;
+        };
+        if !pid_alive(ep.pid) {
+            remove_if_ours(locations, &app_id, &ep.token);
+            if read(locations, &app_id).is_err() {
+                removed += 1;
+            }
+        }
+    }
+    removed
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -100,6 +155,38 @@ mod tests {
         assert!(read(&loc, "arcade.test").is_ok());
         remove_if_ours(&loc, "arcade.test", "t");
         assert!(read(&loc, "arcade.test").is_err());
+        std::fs::remove_dir_all(dir).ok();
+    }
+
+    #[test]
+    fn prune_stale_removes_dead_pids_and_keeps_live_ones() {
+        let dir = std::env::temp_dir().join(format!("arcade-link-prune-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let loc = Locations::under(&dir);
+        let live = EndpointInfo {
+            protocol: vec![1],
+            transport: "pipe".into(),
+            address: "live".into(),
+            pid: std::process::id(),
+            started_at: String::new(),
+            token: "live-tok".into(),
+        };
+        let dead = EndpointInfo {
+            protocol: vec![1],
+            transport: "pipe".into(),
+            address: "dead".into(),
+            pid: 999_999_999,
+            started_at: String::new(),
+            token: "dead-tok".into(),
+        };
+        write(&loc, "arcade.live", &live).unwrap();
+        write(&loc, "arcade.dead", &dead).unwrap();
+        assert!(pid_alive(std::process::id()));
+        assert!(!pid_alive(0));
+        assert!(!pid_alive(999_999_999));
+        assert_eq!(prune_stale(&loc), 1);
+        assert!(read(&loc, "arcade.live").is_ok());
+        assert!(read(&loc, "arcade.dead").is_err());
         std::fs::remove_dir_all(dir).ok();
     }
 }

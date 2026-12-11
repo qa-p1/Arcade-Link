@@ -5,6 +5,20 @@ and versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.3.3] — 2026-12-11
+
+### Fixed
+
+- **Windows: single-instance named pipe binding and helper process deduplication (`LINK-001`).** `transport::listen` now retries transient `PermissionDenied` (`ERROR_ACCESS_DENIED`) during pipe teardown and maps live contention to `AddrInUse`, preventing duplicate `arcade-helper --background` residents; `arcade-helper` also records when it spawns `progress` so rapid consecutive `run` invocations do not spawn duplicate progress windows.
+- **Windows: clean paths and `file://` URIs in `arcade-helper` (`LINK-002`).** `arcade-helper` now strips Win32 verbatim `\\?\` / `\\?\UNC\` prefixes after `canonicalize` and strips the leading slash from Windows `file:///C:/...` URIs.
+- **Windows: browser native messaging only for installed browsers, and GUI-subsystem helper (`LINK-003`).** `browsers::plan_for("windows", ...)` now filters manifests and `NativeMessagingHosts` registry keys to installed browsers via `found("windows", home)` (matching Linux and macOS), `arcade-helper status` checks each browser's own registry key, `arcade-helper --help` exits `0`, and `arcade-helper` uses `windows_subsystem = "windows"` with parent console attachment for CLI commands.
+- **Stale endpoint cleanup (`LINK-004`).** Added `endpoint::pid_alive` and `endpoint::prune_stale`; failed `Client::connect_with` calls and `Server::start` now automatically remove `*.endpoint` files left behind by crashed or hard-killed processes.
+- **Helper window icon (`TOOLS-002`).** `arcade-helper` now sets the Arcade Tools 64px brand icon on its picker and progress windows instead of falling back to the default egui icon.
+
+### Changed
+
+- Updated `serde` (≥1.0.230), `serde_json` (≥1.0.157), and `pin-project-lite` (≥0.2.19) in the workspace and template lockfiles.
+
 ## [1.3.2] — 2026-12-08
 
 ### Fixed

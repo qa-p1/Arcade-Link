@@ -53,13 +53,46 @@ fn fail(message: &str) -> ! {
     std::process::exit(1);
 }
 
+fn parse_file_arg(a: &str) -> PathBuf {
+    // Some file managers hand over file:// URIs.
+    if let Some(rest) = a.strip_prefix("file://") {
+        let rest = rest.strip_prefix("localhost").unwrap_or(rest);
+        let decoded = percent_decode(rest);
+        let bytes = decoded.as_bytes();
+        // Windows file:///C:/... URIs have a leading slash before the drive letter.
+        if bytes.len() >= 3 && bytes[0] == b'/' && bytes[1].is_ascii_alphabetic() && bytes[2] == b':' {
+            return PathBuf::from(&decoded[1..]);
+        }
+        return PathBuf::from(decoded);
+    }
+    PathBuf::from(a)
+}
+
+#[cfg(any(windows, test))]
+fn strip_windows_verbatim_str(s: &str) -> String {
+    if let Some(unc) = s.strip_prefix(r"\\?\UNC\") {
+        return format!(r"\\{unc}");
+    }
+    if let Some(rest) = s.strip_prefix(r"\\?\") {
+        return rest.to_string();
+    }
+    s.to_string()
+}
+
 fn paths(args: &[String]) -> Vec<String> {
     args.iter()
         .map(|a| {
-            let p = Path::new(a);
-            // Some file managers hand over file:// URIs.
-            let p = a.strip_prefix("file://").map(|s| PathBuf::from(percent_decode(s))).unwrap_or_else(|| p.to_path_buf());
-            std::fs::canonicalize(&p).unwrap_or(p).to_string_lossy().into_owned()
+            let p = parse_file_arg(a);
+            let resolved = std::fs::canonicalize(&p).unwrap_or(p);
+            let s = resolved.to_string_lossy();
+            #[cfg(windows)]
+            {
+                strip_windows_verbatim_str(&s)
+            }
+            #[cfg(not(windows))]
+            {
+                s.into_owned()
+            }
         })
         .collect()
 }
@@ -147,7 +180,8 @@ pub fn main() {
     }
     match args.first().map(String::as_str) {
         Some("--background") => background(locations),
-        Some("--version") => println!("arcade-helper {VERSION}"),
+        Some("--version" | "-V") => println!("arcade-helper {VERSION}"),
+        Some("--help" | "-h") => println!("{HELP}"),
         Some("run") => {
             let reference = args.get(1).cloned().unwrap_or_else(|| fail("run needs an action"));
             let files = paths(&args[2..]);
@@ -239,10 +273,34 @@ pub fn browser_rows(state: &integrations::State, connections: &[crate::connectio
     integrations::browsers::found(os, &Home::discover())
         .iter()
         .map(|b| {
-            let reached = if os == "windows" { !state.registry_roots.is_empty() } else { state.files.contains(&b.hosts.join(&file)) };
+            let reached = if os == "windows" {
+                integrations::browsers::windows_registry_key(b.name).is_some_and(|k| state.registry_roots.contains(&k))
+            } else {
+                state.files.contains(&b.hosts.join(&file))
+            };
             let connected =
                 connections.iter().find(|c| c.browser.eq_ignore_ascii_case(b.name)).map(|c| serde_json::json!({"at": c.at, "extension": c.extension}));
             serde_json::json!({"name": b.name, "family": if b.chromium { "chromium" } else { "firefox" }, "reached": reached, "connected": connected})
         })
         .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn parse_file_arg_handles_windows_and_unix_file_uris() {
+        assert_eq!(parse_file_arg("file:///C:/Users/a/hello%20world.txt"), PathBuf::from("C:/Users/a/hello world.txt"));
+        assert_eq!(parse_file_arg("file://localhost/D:/data/table.csv"), PathBuf::from("D:/data/table.csv"));
+        assert_eq!(parse_file_arg("file:///home/u/hello%20world.txt"), PathBuf::from("/home/u/hello world.txt"));
+        assert_eq!(parse_file_arg(r"C:\Users\a\plain.txt"), PathBuf::from(r"C:\Users\a\plain.txt"));
+    }
+
+    #[test]
+    fn strip_windows_verbatim_removes_device_and_unc_prefixes() {
+        assert_eq!(strip_windows_verbatim_str(r"\\?\C:\Users\a\hello world.txt"), r"C:\Users\a\hello world.txt");
+        assert_eq!(strip_windows_verbatim_str(r"\\?\UNC\server\share\file.txt"), r"\\server\share\file.txt");
+        assert_eq!(strip_windows_verbatim_str(r"C:\Users\a\file.txt"), r"C:\Users\a\file.txt");
+    }
 }

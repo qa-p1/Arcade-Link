@@ -92,7 +92,15 @@ impl Client {
 
     pub fn connect_with(locations: &Locations, app_id: &str, me: &PeerInfo, timeout: Duration) -> Result<Client, LinkError> {
         let ep = endpoint::read(locations, app_id).map_err(|_| not_running(app_id))?;
-        let stream = transport::connect(&ep.address, timeout).map_err(|_| not_running(app_id))?;
+        let stream = match transport::connect(&ep.address, timeout) {
+            Ok(s) => s,
+            Err(_) => {
+                if !endpoint::pid_alive(ep.pid) {
+                    endpoint::remove_if_ours(locations, app_id, &ep.token);
+                }
+                return Err(not_running(app_id));
+            }
+        };
         let stream = Arc::new(stream);
         let io = transport::IoControl::new()?;
         io.recv_timeout(&stream, Some(timeout))?;
