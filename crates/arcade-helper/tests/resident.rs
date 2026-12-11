@@ -148,6 +148,21 @@ fn quick_clicks_on_one_action_become_one_job() {
 }
 
 #[test]
+fn merged_invocations_deduplicate_input_paths() {
+    let w = world("dedup");
+    let (a, b) = (input(&w, "a.png"), input(&w, "b.png"));
+    let first = w.resident.queue(RunSpec { reference: "arcade.paint/paint.invert".into(), paths: vec![a.clone(), a.clone()], ..RunSpec::default() }).unwrap();
+    let second = w.resident.queue(RunSpec { reference: "arcade.paint/paint.invert".into(), paths: vec![a.clone(), b.clone()], ..RunSpec::default() }).unwrap();
+    assert_eq!(first, second);
+    let job = wait_finished(&w.resident, first);
+    assert_eq!((job.status.as_str(), job.inputs, job.files.len()), ("done", 2, 2), "{job:?}");
+    let seen = w.paint.seen.lock().unwrap();
+    assert_eq!(seen.len(), 1, "one merged request");
+    assert_eq!(seen[0].inputs[0].paths, [a, b]);
+    std::fs::remove_dir_all(&w.root).ok();
+}
+
+#[test]
 fn missing_apps_and_actions_fail_with_a_sentence() {
     let w = world("missing");
     let a = input(&w, "a.png");

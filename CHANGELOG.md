@@ -5,6 +5,14 @@ and versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.3.4] — 2026-12-11
+
+### Fixed
+
+- **Helper progress window displays text/compare results, comes to the front, and stays open (`N14`).** `arcade-helper progress` now opens larger (`480×360`), wraps long action titles without truncation, brings itself to the foreground on Windows (with `AllowSetForegroundWindow` from foreground `run`/`menu` invocations and topmost-pulse activation), formats structured results such as File / Folder Compare (`Identical` / `Different: a.txt 30 B vs b.txt 28 B`) and Lens OCR/findings into a readable, selectable result panel with a `Copy` button, and disables the 6-second auto-close whenever a finished job has text output.
+- **Windows toast notifications identify as "Arcade" with the Arcade icon (`N15`).** `arcade-helper` now sets process AppUserModelID `dev.arcade.helper`, registers `HKCU\Software\Classes\AppUserModelId\dev.arcade.helper` (`DisplayName = "Arcade"` and `IconUri` pointing to the embedded Arcade icon, cleaned up on `integrate --remove`), and passes `.app_id("dev.arcade.helper")` to `notify-rust` instead of falling back to Windows PowerShell's AUMID.
+- **Merged file-menu jobs de-duplicate input paths (`N16`).** Rapid consecutive `helper.run` calls merged within the batch window (or containing repeated paths) now de-duplicate input paths while preserving order.
+
 ## [1.3.3] — 2026-12-11
 
 ### Fixed

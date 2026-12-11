@@ -12,6 +12,7 @@ use crate::mime;
 
 pub const FILES_ROOT: &str = r"Software\Classes\*\shell\Arcade";
 pub const FOLDERS_ROOT: &str = r"Software\Classes\Directory\shell\Arcade";
+pub const AUMID_KEY: &str = r"Software\Classes\AppUserModelId\dev.arcade.helper";
 
 /// Quotes one argument for a Windows command line (the rules `CommandLineToArgvW` undoes).
 pub fn win_quote(arg: &str) -> String {
@@ -108,6 +109,130 @@ pub fn apply(old_roots: &[String], new_roots: &[String], keys: &[RegKey]) -> io:
     }
 }
 
+/// Sets this process's Windows AppUserModelID so taskbar grouping and toast notifications identify as Arcade.
+pub fn set_process_aumid() {
+    #[cfg(windows)]
+    {
+        use windows_sys::Win32::UI::Shell::SetCurrentProcessExplicitAppUserModelID;
+        let id = reg::wide(crate::ids::AUMID);
+        unsafe {
+            SetCurrentProcessExplicitAppUserModelID(id.as_ptr());
+        }
+    }
+}
+
+/// Registers the helper's AppUserModelID in HKCU so Windows toast notifications display "Arcade" and the Arcade icon
+/// instead of falling back to "Windows PowerShell 5.1".
+pub fn ensure_aumid_registration(icon_path: Option<&Path>) -> io::Result<()> {
+    #[cfg(windows)]
+    {
+        let mut values = vec![("DisplayName".into(), "Arcade".into()), ("IconBackgroundColor".into(), "0".into())];
+        if let Some(icon) = icon_path {
+            values.push(("IconUri".into(), icon.to_string_lossy().into_owned()));
+        }
+        reg::set(AUMID_KEY, &values)
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = icon_path;
+        Ok(())
+    }
+}
+
+/// Removes the helper's AppUserModelID registration on uninstall.
+pub fn remove_aumid_registration() -> io::Result<()> {
+    #[cfg(windows)]
+    {
+        reg::delete_tree(AUMID_KEY)
+    }
+    #[cfg(not(windows))]
+    {
+        Ok(())
+    }
+}
+
+/// Grants foreground activation rights to the resident / progress window spawned from a foreground menu invocation.
+pub fn allow_foreground() {
+    #[cfg(windows)]
+    {
+        use windows_sys::Win32::UI::WindowsAndMessaging::{AllowSetForegroundWindow, ASFW_ANY};
+        unsafe {
+            AllowSetForegroundWindow(ASFW_ANY);
+        }
+    }
+}
+
+/// Brings this process's visible top-level window to the front on Windows. Returns `true` when a window was found.
+pub fn bring_current_process_window_to_front() -> bool {
+    #[cfg(windows)]
+    {
+        win_focus::bring_to_front()
+    }
+    #[cfg(not(windows))]
+    {
+        true
+    }
+}
+
+#[cfg(windows)]
+mod win_focus {
+    use windows_sys::core::BOOL;
+    use windows_sys::Win32::Foundation::{HWND, LPARAM};
+    use windows_sys::Win32::System::Threading::{AttachThreadInput, GetCurrentProcessId, GetCurrentThreadId};
+    use windows_sys::Win32::UI::WindowsAndMessaging::{
+        BringWindowToTop, EnumWindows, GetForegroundWindow, GetWindowThreadProcessId, IsIconic, IsWindowVisible, SetForegroundWindow, SetWindowPos, ShowWindow,
+        HWND_NOTOPMOST, HWND_TOPMOST, SWP_NOMOVE, SWP_NOSIZE, SWP_SHOWWINDOW, SW_RESTORE,
+    };
+
+    struct FindState {
+        pid: u32,
+        found: HWND,
+    }
+
+    unsafe extern "system" fn enum_proc(hwnd: HWND, lparam: LPARAM) -> BOOL {
+        let state = &mut *(lparam as *mut FindState);
+        if IsWindowVisible(hwnd) == 0 {
+            return 1;
+        }
+        let mut pid = 0u32;
+        GetWindowThreadProcessId(hwnd, &mut pid);
+        if pid == state.pid {
+            state.found = hwnd;
+            return 0;
+        }
+        1
+    }
+
+    pub fn bring_to_front() -> bool {
+        let mut state = FindState { pid: unsafe { GetCurrentProcessId() }, found: std::ptr::null_mut() };
+        unsafe {
+            EnumWindows(Some(enum_proc), (&mut state as *mut FindState) as LPARAM);
+        }
+        let hwnd = state.found;
+        if hwnd.is_null() {
+            return false;
+        }
+        unsafe {
+            if IsIconic(hwnd) != 0 {
+                ShowWindow(hwnd, SW_RESTORE);
+            }
+            let fg = GetForegroundWindow();
+            let cur_tid = GetCurrentThreadId();
+            let fg_tid = if !fg.is_null() { GetWindowThreadProcessId(fg, std::ptr::null_mut()) } else { 0 };
+            let attached = fg_tid != 0 && fg_tid != cur_tid && AttachThreadInput(fg_tid, cur_tid, 1) != 0;
+            // Briefly pulse TOPMOST -> NOTOPMOST so Explorer never keeps the progress window behind it.
+            SetWindowPos(hwnd, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_SHOWWINDOW);
+            SetWindowPos(hwnd, HWND_NOTOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_SHOWWINDOW);
+            BringWindowToTop(hwnd);
+            SetForegroundWindow(hwnd);
+            if attached {
+                AttachThreadInput(fg_tid, cur_tid, 0);
+            }
+        }
+        true
+    }
+}
+
 #[cfg(windows)]
 mod reg {
     use std::io;
@@ -116,7 +241,7 @@ mod reg {
         RegCloseKey, RegCreateKeyExW, RegDeleteTreeW, RegSetValueExW, HKEY, HKEY_CURRENT_USER, KEY_WRITE, REG_OPTION_NON_VOLATILE, REG_SZ,
     };
 
-    fn wide(s: &str) -> Vec<u16> {
+    pub(super) fn wide(s: &str) -> Vec<u16> {
         s.encode_utf16().chain(std::iter::once(0)).collect()
     }
 

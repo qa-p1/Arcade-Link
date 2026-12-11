@@ -6,6 +6,9 @@ pub const HELPER_ID: &str = "arcade.helper";
 /// The native messaging host name both browser families look up.
 pub const HOST_NAME: &str = "dev.arcade.helper";
 
+/// The helper's OS app identifier (Windows AppUserModelID, Wayland app_id).
+pub const AUMID: &str = "dev.arcade.helper";
+
 /// The Arcade extension's ID in Chromium browsers (Chrome, Edge, Brave, Vivaldi, Chromium). An unpacked extension
 /// gets this ID from the `key` in its manifest ([`CHROME_EXTENSION_KEY`]), so it is the same on every computer.
 pub const CHROME_EXTENSION_ID: &str = "dbghmpdffbagedciechjkmcmjahcdmad";

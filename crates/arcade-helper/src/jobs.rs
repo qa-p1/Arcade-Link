@@ -150,11 +150,13 @@ pub fn free_name(dir: &Path, name: &str) -> PathBuf {
 pub struct Placed {
     pub files: Vec<PathBuf>,
     pub texts: Vec<String>,
+    pub message: Option<String>,
 }
 
 /// Copies each file output into `dir` (unless the app already wrote it there) and collects text outputs.
 pub fn place(outputs: &[Content], dir: Option<&Path>) -> std::io::Result<Placed> {
     let mut placed = Placed::default();
+    let mut structured_fallbacks: Vec<String> = Vec::new();
     for c in outputs {
         let sources: Vec<PathBuf> = c.path.iter().chain(&c.paths).map(PathBuf::from).collect();
         if c.kind.starts_with("file/") || c.kind == "folder/reference" {
@@ -177,7 +179,27 @@ pub fn place(outputs: &[Content], dir: Option<&Path>) -> std::io::Result<Placed>
             placed.texts.push(t.clone());
         } else if let Ok(t) = arcade_link::handoff::read_text(c) {
             placed.texts.push(t);
+        } else if let Some(data) = &c.data {
+            if c.kind == "structured/findings" {
+                if let Some(arr) = data.as_array() {
+                    for item in arr {
+                        let line = item
+                            .get("text")
+                            .and_then(Value::as_str)
+                            .filter(|s| !s.trim().is_empty())
+                            .or_else(|| item.get("summary").and_then(Value::as_str).filter(|s| !s.trim().is_empty()));
+                        if let Some(s) = line {
+                            structured_fallbacks.push(s.to_string());
+                        }
+                    }
+                }
+            } else if !data.is_null() {
+                structured_fallbacks.push(data.to_string());
+            }
         }
+    }
+    if placed.texts.is_empty() && !structured_fallbacks.is_empty() {
+        placed.texts = structured_fallbacks;
     }
     Ok(placed)
 }

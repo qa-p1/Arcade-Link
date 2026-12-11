@@ -168,6 +168,7 @@ fn quit(locations: &Locations, force: bool) -> i32 {
 
 /// Runs the command line with the process's arguments (never returns early on error: it exits).
 pub fn main() {
+    integrations::windows::set_process_aumid();
     let args: Vec<String> = std::env::args().skip(1).collect();
     let locations = Locations::discover();
     if let Some(caller) = Caller::from_args(&args) {
@@ -188,6 +189,7 @@ pub fn main() {
             if files.is_empty() {
                 fail("run needs files");
             }
+            integrations::windows::allow_foreground();
             let mut c = HelperClient::connect(&locations, &exe(), "menu").unwrap_or_else(|e| fail(&e.message));
             c.run(&RunSpec { reference, paths: files, ..RunSpec::default() }).unwrap_or_else(|e| fail(&e.message));
         }
@@ -243,6 +245,8 @@ pub fn main() {
             let done = if args.get(1).map(String::as_str) == Some("--remove") {
                 // Uninstall: the entries, then the helper's card.
                 let done = integrations::remove_all(&state);
+                integrations::windows::remove_aumid_registration().ok();
+                std::fs::remove_file(resident::helper_icon_path(&locations)).ok();
                 std::fs::remove_file(locations.manifest(ids::HELPER_ID)).ok();
                 done
             } else {

@@ -163,11 +163,17 @@ impl Resident {
         let prefs = Prefs::load(&self.locations);
         let entries = pins::entries(&cards, &catalog.rules, &prefs);
         let plan = integrations::plan_for_this_os(&self.exe, &entries, &self.home);
-        integrations::apply(&plan, &state_path(&self.locations))
+        let applied = integrations::apply(&plan, &state_path(&self.locations))?;
+        if self.spawn_windows.load(Ordering::Relaxed) {
+            let icon = ensure_helper_icon(&self.locations);
+            integrations::windows::ensure_aumid_registration(icon.as_deref()).ok();
+        }
+        Ok(applied)
     }
 
     /// Queues a run, or adds its files to a file-menu job on the same action queued a moment ago.
-    pub fn queue(&self, spec: RunSpec) -> Result<u64, LinkError> {
+    pub fn queue(&self, mut spec: RunSpec) -> Result<u64, LinkError> {
+        spec.paths = dedup_paths(spec.paths);
         let (app, _, _) = jobs::parse_reference(&spec.reference).ok_or_else(|| LinkError::denied("not an action reference"))?;
         let action = self.registry.with(|r| r.get(app).and_then(|m| action_of(m, &spec.reference)).cloned());
         // An action that takes nothing (a password generator, a timer) runs from the browser's popup with no input.
@@ -182,7 +188,11 @@ impl Resident {
             if let Some(r) = store.jobs.iter_mut().find(|r| {
                 r.view.status == "queued" && r.spec.reference == spec.reference && r.spec.origin() == Origin::FileMenu && r.queued_at.elapsed() < BATCH_WINDOW
             }) {
-                r.spec.paths.extend(spec.paths);
+                for p in spec.paths {
+                    if !r.spec.paths.iter().any(|existing| same_path(existing, &p)) {
+                        r.spec.paths.push(p);
+                    }
+                }
                 r.view.inputs = r.spec.paths.len();
                 let id = r.view.id;
                 self.bump(&mut store);
@@ -322,6 +332,7 @@ impl Resident {
                     v.fraction = Some(1.0);
                     v.files = placed.files.iter().map(|p| p.to_string_lossy().into_owned()).collect();
                     v.texts = placed.texts;
+                    v.message = placed.message.unwrap_or_default();
                 }
                 Err(e) if cancel.load(Ordering::SeqCst) || e.is_empty() => {
                     v.status = "cancelled".into();
@@ -387,10 +398,15 @@ impl Resident {
             )
             .map_err(|e| if cancel.load(Ordering::SeqCst) { String::new() } else { e.user_message(&catalog.name(app)) })?;
             let more = jobs::place(&result.outputs, dir.as_deref()).map_err(|e| format!("Couldn't save the result: {e}"))?;
+            let run_has_payload = !more.files.is_empty() || !more.texts.is_empty();
             placed.files.extend(more.files);
             placed.texts.extend(more.texts);
             if let Some(m) = result.message {
-                placed.texts.push(m);
+                if !run_has_payload {
+                    placed.texts.push(m);
+                } else {
+                    placed.message = Some(m);
+                }
             }
             self.update(id, |v| v.fraction = Some((i as f32 + 1.0) / total));
         }
@@ -449,6 +465,47 @@ pub fn action_of<'a>(card: &'a Manifest, reference: &str) -> Option<&'a Action> 
 pub fn state_path(locations: &Locations) -> PathBuf {
     let parent = locations.registry.parent().map(Path::to_path_buf).unwrap_or_else(|| locations.registry.join(".."));
     parent.join("helper").join("integrations.json")
+}
+
+/// Where the helper stores its 64px PNG icon for Windows toast notifications.
+pub fn helper_icon_path(locations: &Locations) -> PathBuf {
+    let parent = locations.registry.parent().map(Path::to_path_buf).unwrap_or_else(|| locations.registry.join(".."));
+    parent.join("helper").join("arcade.png")
+}
+
+/// Writes the embedded Arcade icon next to the helper's state if missing or outdated.
+pub fn ensure_helper_icon(locations: &Locations) -> Option<PathBuf> {
+    const ICON_PNG: &[u8] = include_bytes!("../../../design/app-icons/tools/png/64.png");
+    let path = helper_icon_path(locations);
+    if std::fs::read(&path).ok().as_deref() == Some(ICON_PNG) {
+        return Some(path);
+    }
+    if let Some(dir) = path.parent() {
+        std::fs::create_dir_all(dir).ok()?;
+    }
+    std::fs::write(&path, ICON_PNG).ok()?;
+    Some(path)
+}
+
+fn same_path(a: &str, b: &str) -> bool {
+    #[cfg(windows)]
+    {
+        a.eq_ignore_ascii_case(b)
+    }
+    #[cfg(not(windows))]
+    {
+        a == b
+    }
+}
+
+fn dedup_paths(paths: Vec<String>) -> Vec<String> {
+    let mut out = Vec::with_capacity(paths.len());
+    for p in paths {
+        if !out.iter().any(|existing: &String| same_path(existing, &p)) {
+            out.push(p);
+        }
+    }
+    out
 }
 
 fn internal_actions() -> Vec<Action> {
