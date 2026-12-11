@@ -24,6 +24,11 @@ and versions follow [Semantic Versioning](https://semver.org/).
   target, shortcut to first painted frame ≤ 100 ms p95; it is not enforced yet. `arcade-link conformance` lists it
   as `SKIP` (advisory), so no app's gates change.
 
+### Fixed
+
+- `cargo deny` failed on a yanked `owned_ttf_parser` 0.25.1 (through `ab_glyph`/`epaint`). The workspace and
+  template lockfiles move to `owned_ttf_parser` 0.25.3 and `ab_glyph` 0.2.33, the patch releases that build together.
+
 ## [1.3.4] — 2026-12-11
 
 ### Fixed
