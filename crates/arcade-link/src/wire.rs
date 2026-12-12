@@ -38,7 +38,12 @@ pub mod method {
     pub const APP_SETTINGS_EXPORT: &str = "app.settings.export";
     pub const APP_SETTINGS_IMPORT: &str = "app.settings.import";
     pub const TRAY_HOST: &str = "tray.host";
-    pub const OPTIONAL: &[&str] = &[APP_SETTINGS, APP_RESTART, APP_MENU, APP_MENU_INVOKE, APP_SHORTCUTS_SET, APP_SETTINGS_EXPORT, APP_SETTINGS_IMPORT];
+    /// Link 1.4: a live search provider's rows for a query (SPEC §4.5).
+    pub const SEARCH_QUERY: &str = "search.query";
+    /// Link 1.4: runs a search row's action (SPEC §4.5).
+    pub const SEARCH_RUN: &str = "search.run";
+    pub const OPTIONAL: &[&str] =
+        &[APP_SETTINGS, APP_RESTART, APP_MENU, APP_MENU_INVOKE, APP_SHORTCUTS_SET, APP_SETTINGS_EXPORT, APP_SETTINGS_IMPORT, SEARCH_QUERY, SEARCH_RUN];
 }
 
 /// Any message on the wire.

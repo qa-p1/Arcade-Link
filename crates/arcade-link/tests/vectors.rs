@@ -182,3 +182,163 @@ fn offers() {
         }
     }
 }
+
+// ---- Link 1.4: search providers, ranking, first frame ----------------------
+
+#[test]
+fn search_vectors() {
+    use arcade_link::search::{self, ProviderRow, SearchItem, SearchProvider, SearchQuery, SearchRunRequest, Snapshot};
+    let v = load("search.json");
+    let caps = &v["caps"];
+    assert_eq!(caps["defaultLimit"].as_u64().unwrap() as usize, search::DEFAULT_LIMIT);
+    assert_eq!(caps["maxLimit"].as_u64().unwrap() as usize, search::MAX_LIMIT);
+    assert_eq!(caps["providerBudgetMs"].as_u64().unwrap() as u128, search::PROVIDER_BUDGET.as_millis());
+    assert_eq!(caps["callerBudgetMs"].as_u64().unwrap() as u128, search::CALLER_BUDGET.as_millis());
+    assert_eq!(caps["snapshotMaxItems"].as_u64().unwrap() as usize, search::SNAPSHOT_MAX_ITEMS);
+    assert_eq!(caps["snapshotMaxBytes"].as_u64().unwrap() as usize, search::SNAPSHOT_MAX_BYTES);
+    assert_eq!(caps["snapshotSchema"].as_u64().unwrap() as u32, search::SNAPSHOT_SCHEMA);
+
+    for case in v["items"].as_array().unwrap() {
+        let name = case["name"].as_str().unwrap();
+        let parsed = SearchItem::parse(&case["item"]);
+        if case["expect"].is_null() {
+            assert!(parsed.is_none(), "{name}: {parsed:?}");
+            continue;
+        }
+        let parsed = parsed.unwrap_or_else(|| panic!("{name}: dropped"));
+        assert_eq!(serde_json::to_value(&parsed).unwrap(), case["expect"], "{name}");
+        assert_eq!(parsed.default_action().unwrap().id, case["defaultAction"].as_str().unwrap(), "{name}");
+        assert!(parsed.is_valid(), "{name}");
+    }
+    for case in v["provider"].as_array().unwrap() {
+        let name = case["name"].as_str().unwrap();
+        let parsed = SearchProvider::parse(&case["value"]).map(|p| serde_json::to_value(p).unwrap());
+        assert_eq!(parsed.unwrap_or(Value::Null), case["expect"], "{name}");
+        assert_eq!(search::provider_problem(&case["value"]).is_some(), case["problem"].as_bool().unwrap_or(false), "{name}");
+        // The same through a whole manifest document: malformed reads as absent, the card stays.
+        let doc = serde_json::json!({"schema":1,"id":"arcade.x","name":"X","search": case["value"]});
+        let d = arcade_link::manifest::ManifestDocument::from_json(&doc.to_string()).unwrap_or_else(|e| panic!("{name}: {e}"));
+        assert_eq!(d.additions.search.map(|p| serde_json::to_value(p).unwrap()).unwrap_or(Value::Null), case["expect"], "{name}");
+    }
+    for case in v["limits"].as_array().unwrap() {
+        let mut q = SearchQuery::new("x", "arcade.find");
+        q.limit = case["limit"].as_u64().map(|l| l as u32);
+        assert_eq!(q.effective_limit() as u64, case["effective"].as_u64().unwrap(), "{case}");
+    }
+    for case in v["run"].as_array().unwrap() {
+        let name = case["name"].as_str().unwrap();
+        let r = SearchRunRequest::from_params(&case["params"]);
+        let got = r.map(|r| serde_json::json!({"item": r.item, "action": r.action, "source": r.context.source, "interactive": r.context.interactive, "reason": r.context.reason}));
+        assert_eq!(got.unwrap_or(Value::Null), case["expect"], "{name}");
+    }
+    for case in v["merge"].as_array().unwrap() {
+        let name = case["name"].as_str().unwrap();
+        let rows: Vec<ProviderRow> = case["rows"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|r| ProviderRow { app: r["app"].as_str().unwrap().into(), item: SearchItem::parse(&r["item"]).unwrap() })
+            .collect();
+        let got: Vec<Value> = search::merge(rows)
+            .into_iter()
+            .map(|m| {
+                let others: Vec<Value> = m.others.iter().map(|o| serde_json::json!({"app": o.app, "item": o.item, "action": o.action.id})).collect();
+                serde_json::json!({"app": m.app, "id": m.item.id, "others": others})
+            })
+            .collect();
+        assert_eq!(Value::Array(got), case["expect"], "{name}");
+    }
+    let root = std::env::temp_dir().join(format!("al-search-vectors-{}", std::process::id()));
+    let loc = arcade_link::Locations::under(&root);
+    for case in v["snapshots"].as_array().unwrap() {
+        let name = case["name"].as_str().unwrap();
+        let dir = search::snapshot_dir(&loc);
+        assert_eq!(dir.file_name().unwrap(), caps["snapshotDir"].as_str().unwrap());
+        std::fs::create_dir_all(&dir).unwrap();
+        let file = case["file"].as_str().unwrap();
+        std::fs::write(dir.join(file), case["document"].to_string()).unwrap();
+        let app = file.trim_end_matches(".json");
+        let got = search::read_snapshot(&loc, app).map(|s| s.items.iter().map(|i| i.id.clone()).collect::<Vec<_>>());
+        let expect: Option<Vec<String>> = serde_json::from_value(case["expectItems"].clone()).unwrap();
+        assert_eq!(got, expect, "{name}");
+        assert_eq!(
+            Snapshot::parse(&case["document"].to_string()).is_some(),
+            case["document"]["schema"].as_u64().unwrap_or(0) >= 1 && case["document"]["items"].is_array(),
+            "{name}"
+        );
+    }
+    let _ = std::fs::remove_dir_all(root);
+    for case in v["errors"].as_array().unwrap() {
+        let e: arcade_link::LinkError = serde_json::from_value(case["wire"].clone()).unwrap();
+        assert!(e.is_not_found());
+        assert_eq!(e.user_message(case["app"].as_str().unwrap()), case["message"].as_str().unwrap());
+        assert_eq!(serde_json::to_value(&e).unwrap(), case["wire"]);
+    }
+}
+
+#[test]
+fn rank_vectors() {
+    use arcade_link::rank::{self, Candidate, Frecency};
+    let v = load("rank.json");
+    let strings = |v: &Value| -> Vec<String> { serde_json::from_value(v.clone()).unwrap_or_default() };
+    for case in v["normalize"].as_array().unwrap() {
+        assert_eq!(rank::normalize(case["in"].as_str().unwrap()), case["out"].as_str().unwrap(), "{case}");
+    }
+    let order: Vec<&str> = v["tierOrder"].as_array().unwrap().iter().map(|t| t.as_str().unwrap()).collect();
+    let all = [rank::Tier::Alias, rank::Tier::Title, rank::Tier::Prefix, rank::Tier::WordPrefix, rank::Tier::Keyword, rank::Tier::Contains, rank::Tier::All];
+    assert_eq!(all.iter().map(|t| t.as_str()).collect::<Vec<_>>(), order);
+    for case in v["tiers"].as_array().unwrap() {
+        let c = &case["candidate"];
+        let (kw, al) = (strings(&c["keywords"]), strings(&c["aliases"]));
+        let cand = Candidate { title: c["title"].as_str().unwrap(), keywords: &kw, aliases: &al, score: 0, frecency: 0.0 };
+        let got = rank::tier(case["query"].as_str().unwrap(), &cand).map(|t| t.as_str());
+        assert_eq!(got, case["tier"].as_str(), "{case}");
+    }
+    for case in v["order"].as_array().unwrap() {
+        let cands = case["candidates"].as_array().unwrap();
+        let kws: Vec<Vec<String>> = cands.iter().map(|c| strings(&c["keywords"])).collect();
+        let als: Vec<Vec<String>> = cands.iter().map(|c| strings(&c["aliases"])).collect();
+        let list: Vec<Candidate> = cands
+            .iter()
+            .enumerate()
+            .map(|(i, c)| Candidate {
+                title: c["title"].as_str().unwrap(),
+                keywords: &kws[i],
+                aliases: &als[i],
+                score: c["score"].as_u64().unwrap_or(0) as u8,
+                frecency: c["frecency"].as_f64().unwrap_or(0.0),
+            })
+            .collect();
+        let got: Vec<&str> = rank::order(case["query"].as_str().unwrap(), &list).into_iter().map(|i| cands[i]["id"].as_str().unwrap()).collect();
+        let expect: Vec<&str> = case["expect"].as_array().unwrap().iter().map(|x| x.as_str().unwrap()).collect();
+        assert_eq!(got, expect, "{}", case["name"]);
+    }
+    let f = &v["frecency"];
+    assert_eq!(f["halfLifeDays"].as_f64().unwrap(), rank::DEFAULT_HALF_LIFE_DAYS);
+    assert_eq!(f["maxScore"].as_f64().unwrap(), rank::MAX_SCORE);
+    assert_eq!(f["maxEntries"].as_u64().unwrap() as usize, rank::MAX_ENTRIES);
+    for case in f["cases"].as_array().unwrap() {
+        let mut store = Frecency::new();
+        for t in case["uses"].as_array().unwrap() {
+            store.record("k", t.as_u64().unwrap());
+        }
+        let got = store.value("k", case["at"].as_u64().unwrap());
+        let want = case["value"].as_f64().unwrap();
+        assert!((got - want).abs() <= 1e-9 * want.abs().max(1.0), "{}: {got} vs {want}", case["name"]);
+    }
+}
+
+#[test]
+fn first_frame_vectors() {
+    use arcade_link::perf::{self, FirstFrameStats};
+    let v = load("first-frame.json");
+    assert_eq!(v["budgetMs"].as_u64().unwrap() as u32, perf::FIRST_FRAME_BUDGET_MS);
+    assert_eq!(v["window"].as_u64().unwrap() as usize, perf::FIRST_FRAME_WINDOW);
+    for case in v["cases"].as_array().unwrap() {
+        let mut s = FirstFrameStats::new();
+        for ms in case["samples"].as_array().unwrap() {
+            s.record(ms.as_u64().unwrap() as u32);
+        }
+        assert_eq!(s.to_json(), case["expect"], "{case}");
+    }
+}

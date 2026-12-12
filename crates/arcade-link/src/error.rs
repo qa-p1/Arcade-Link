@@ -49,6 +49,8 @@ pub mod reason {
     pub const USER_CANCELLED: &str = "user_cancelled";
     pub const DISABLED: &str = "disabled";
     pub const TOKEN: &str = "token";
+    /// Link 1.4: travels as code `not_found` (see [`super::LinkError::not_found`]).
+    pub const NOT_FOUND: &str = "not_found";
 }
 
 /// A Link error as it travels on the wire: `{"code", "message", "reason"?, "limit"?}`.
@@ -70,6 +72,17 @@ impl LinkError {
     /// On the wire this is {code:"unsupported"}; use is_unsupported().
     pub fn unsupported_method(method: &str) -> Self {
         Self::internal(format!("unsupported method {method}")).with_reason("unsupported_method")
+    }
+
+    /// Link 1.4: the item a `search.run` names is gone (or the action isn't one of its actions). On the wire this
+    /// is `{code:"not_found"}`, kept as `internal` + reason `not_found` so the ErrorCode enum stays closed; older
+    /// peers read it as `internal`. Test with [`LinkError::is_not_found`].
+    pub fn not_found(what: impl Into<String>) -> Self {
+        Self::internal(what).with_reason(reason::NOT_FOUND)
+    }
+
+    pub fn is_not_found(&self) -> bool {
+        self.reason.as_deref() == Some(reason::NOT_FOUND)
     }
 
     pub fn is_unsupported(&self) -> bool {
@@ -138,14 +151,23 @@ struct ErrorWire {
 }
 impl From<LinkError> for ErrorWire {
     fn from(e: LinkError) -> Self {
-        let code = if e.reason.as_deref() == Some("unsupported_method") { "unsupported" } else { e.code.as_str() };
+        let code = match e.reason.as_deref() {
+            Some("unsupported_method") => "unsupported",
+            Some(reason::NOT_FOUND) if e.code == ErrorCode::Internal => reason::NOT_FOUND,
+            _ => e.code.as_str(),
+        };
         Self { code: code.into(), message: e.message, reason: e.reason, limit: e.limit }
     }
 }
 impl From<ErrorWire> for LinkError {
     fn from(e: ErrorWire) -> Self {
         let code = serde_json::from_value(serde_json::Value::String(e.code.clone())).unwrap_or(ErrorCode::Internal);
-        Self { code, message: e.message, reason: if e.code == "unsupported" { Some("unsupported_method".into()) } else { e.reason }, limit: e.limit }
+        let reason = match e.code.as_str() {
+            "unsupported" => Some("unsupported_method".into()),
+            reason::NOT_FOUND => Some(reason::NOT_FOUND.into()),
+            _ => e.reason,
+        };
+        Self { code, message: e.message, reason, limit: e.limit }
     }
 }
 
@@ -233,6 +255,7 @@ pub fn standard_message(code: ErrorCode, app: &str, reason: Option<&str>, limit:
         ErrorCode::Internal => match reason {
             // `unsupported` travels as internal + this reason (see ErrorWire).
             Some("unsupported_method") => format!("{app} doesn't support this method."),
+            Some(reason::NOT_FOUND) => format!("{app} no longer has this item."),
             Some(r) => format!("{app} ran into a problem: {}", sentence(r)),
             None => format!("{app} ran into a problem."),
         },
@@ -256,6 +279,18 @@ mod tests {
     fn unknown_codes_become_internal() {
         let e: LinkError = serde_json::from_str(r#"{"code":"from_the_future","message":"x"}"#).unwrap();
         assert_eq!(e.code, ErrorCode::Internal);
+    }
+
+    #[test]
+    fn not_found_travels_as_its_own_code() {
+        let e = LinkError::not_found("no item x");
+        let wire = serde_json::to_value(&e).unwrap();
+        assert_eq!(wire["code"], "not_found");
+        let back: LinkError = serde_json::from_value(wire).unwrap();
+        assert!(back.is_not_found());
+        assert_eq!(back.code, ErrorCode::Internal);
+        assert_eq!(back.user_message("Arcade Control"), "Arcade Control no longer has this item.");
+        assert!(!LinkError::denied("x").is_not_found());
     }
 
     #[test]
