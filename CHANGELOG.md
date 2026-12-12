@@ -5,6 +5,30 @@ and versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.3.5] — 2026-12-11
+
+### Added
+
+- **Motion spec v2 in the design kit.** New `motion` tokens in `design/tokens.json`, generated for every toolkit:
+  overlay enter 160 ms with `cubic-bezier(0.23, 1, 0.32, 1)` from scale 0.97, exit 100 ms, popovers 125–160 ms
+  (140 by default) from scale 0.96, press scale 0.97 over 120 ms, hover fade-in 80 ms, keyboard-driven changes not
+  animated (0), and one drag/reorder spring that settles in about 200 ms with under 4 % overshoot. CSS custom
+  properties (`--dur-overlay-in`, `--ease-out`, `--scale-overlay-from`, …; all durations 0 under
+  `prefers-reduced-motion` or `<html data-motion="reduced">`), QML `Theme` properties (0 under
+  `Theme.reducedMotion`; `springSpring`/`springDamping` for `SpringAnimation`), Dart `ArcadeTokens` constants with
+  `ArcadeTokens.motion(context, d)` for reduced motion, and Rust `design::motion` constants plus
+  `design::ease(curve, t)` for egui and softbuffer surfaces. Documented in `design/STANDARD.md` §4.1 and
+  `design/README.md`; `generate.py --check` rejects values that break the spec. Every existing token keeps its
+  value, and apps get the new tokens only when they move their Link pin.
+- **`UI-6` (SHOULD, reviewed by hand) and `PERF-3` (advisory) in `ARCADE_APP.md`.** PERF-3 is the overlay latency
+  target, shortcut to first painted frame ≤ 100 ms p95; it is not enforced yet. `arcade-link conformance` lists it
+  as `SKIP` (advisory), so no app's gates change.
+
+### Fixed
+
+- `cargo deny` failed on a yanked `owned_ttf_parser` 0.25.1 (through `ab_glyph`/`epaint`). The workspace and
+  template lockfiles move to `owned_ttf_parser` 0.25.3 and `ab_glyph` 0.2.33, the patch releases that build together.
+
 ## [1.3.4] — 2026-12-11
 
 ### Fixed

@@ -53,7 +53,12 @@
   --focus-ring: 2px; --focus-offset: 2px; --selection-bar: 2px;
   --icon: 16px; --icon-sm: 15px; --icon-tile: 18px; --icon-tile-lg: 26px; --icon-stroke: 1.5;
   --dur-fast: 120ms; --dur-base: 180ms; --dur-slow: 260ms; --ease: cubic-bezier(0.2, 0, 0, 1);
+  /* Motion spec v2 (STANDARD.md §4.1). */
+  --dur-overlay-in: 160ms; --dur-overlay-out: 100ms; --dur-popover-in: 140ms; --dur-press: 120ms; --dur-hover-in: 80ms; --dur-spring: 200ms; --dur-keyboard: 0ms;
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1); --scale-overlay-from: 0.97; --scale-popover-from: 0.96; --scale-press: 0.97;
 }
+@media (prefers-reduced-motion: reduce) { :root { --dur-overlay-in: 0ms; --dur-overlay-out: 0ms; --dur-popover-in: 0ms; --dur-press: 0ms; --dur-hover-in: 0ms; --dur-spring: 0ms; --dur-keyboard: 0ms; } }
+html[data-motion="reduced"] { --dur-overlay-in: 0ms; --dur-overlay-out: 0ms; --dur-popover-in: 0ms; --dur-press: 0ms; --dur-hover-in: 0ms; --dur-spring: 0ms; --dur-keyboard: 0ms; }
 html[data-theme="dark"] {
   --bg: #111317;
   --panel: #16181d;

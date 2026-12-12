@@ -145,6 +145,24 @@ pub mod motion {
     pub const TOAST_MS: u64 = 5000;
     pub const COPIED_MS: u64 = 1500;
     pub const EASING: [f32; 4] = [0.2, 0.0, 0.0, 1.0];
+    // Motion spec v2 (STANDARD.md §4.1). Keyboard-driven changes are never animated.
+    pub const OVERLAY_IN_MS: u64 = 160;
+    pub const OVERLAY_OUT_MS: u64 = 100;
+    pub const POPOVER_IN_MS: u64 = 140;
+    pub const POPOVER_IN_MIN_MS: u64 = 125;
+    pub const POPOVER_IN_MAX_MS: u64 = 160;
+    pub const PRESS_MS: u64 = 120;
+    pub const HOVER_IN_MS: u64 = 80;
+    pub const KEYBOARD_MS: u64 = 0;
+    pub const SPRING_SETTLE_MS: u64 = 200;
+    pub const EASE_OUT: [f32; 4] = [0.23, 1.0, 0.32, 1.0];
+    pub const OVERLAY_FROM_SCALE: f32 = 0.97;
+    pub const POPOVER_FROM_SCALE: f32 = 0.96;
+    pub const PRESS_SCALE: f32 = 0.97;
+    pub const SPRING_STIFFNESS: f32 = 600.0;
+    pub const SPRING_DAMPING: f32 = 44.0;
+    pub const SPRING_MASS: f32 = 1.0;
+    pub const SPRING_MAX_OVERSHOOT: f32 = 0.04;
 }
 
 /// The Arcade icon set as flat path operations on the 24×24 grid:

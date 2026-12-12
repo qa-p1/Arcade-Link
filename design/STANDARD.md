@@ -129,6 +129,37 @@ Nothing smaller than 11.5 px. Sentence case everywhere (titles, buttons, menu it
   reduced-motion (all durations → ~0).
 - Window minimum size: 720 × 520 for shell windows; below 760 px wide the sidebar collapses to 64 px icons.
 
+### 4.1 Motion spec v2
+
+Added in Link 1.3.5 alongside the tokens above (nothing above changes). One set of motions so the suite feels like
+one product. Every value is a token in `tokens.json` (`motion.*`) and generated for every toolkit.
+
+| Motion | Value | Tokens (CSS · QML `Theme` · Dart `ArcadeTokens` · Rust `design::motion`) |
+|---|---|---|
+| Overlay / popup enter | 160 ms, ease-out `cubic-bezier(0.23, 1, 0.32, 1)`, from scale 0.97 and opacity 0 to 1 / 1 | `--dur-overlay-in`, `--ease-out`, `--scale-overlay-from` · `durationOverlayIn`, `easeOut`, `overlayFromScale` · `overlayIn`, `easeOut`, `overlayFromScale` · `OVERLAY_IN_MS`, `EASE_OUT`, `OVERLAY_FROM_SCALE` |
+| Exit | 100 ms opacity fade, or instant | `--dur-overlay-out` · `durationOverlayOut` · `overlayOut` · `OVERLAY_OUT_MS` |
+| Popovers and menus | 125–160 ms (kit default 140), from scale 0.96 with the origin at the trigger | `--dur-popover-in`, `--scale-popover-from` · `durationPopoverIn`, `popoverFromScale` · `popoverIn`, `popoverFromScale` · `POPOVER_IN_MS` (`POPOVER_IN_MIN_MS`, `POPOVER_IN_MAX_MS`), `POPOVER_FROM_SCALE` |
+| Press feedback | scale 0.97 over 120 ms, on pointer press only | `--dur-press`, `--scale-press` · `durationPress`, `pressScale` · `press`, `pressScale` · `PRESS_MS`, `PRESS_SCALE` |
+| Hover highlight | may fade in over 80 ms | `--dur-hover-in` · `durationHoverIn` · `hoverIn` · `HOVER_IN_MS` |
+| Keyboard-driven changes | never animated: arrow selection and typing-to-filter results move instantly | `--dur-keyboard` (0) · none · none · `KEYBOARD_MS` (0) |
+| Drag, drop, reorder (Shelf, Wheel) | one spring, critically damped in feel: settles in about 200 ms, overshoot never above 4 % | `--dur-spring` with `--ease-out` (CSS has no spring) · `SpringAnimation { spring: Theme.springSpring; damping: Theme.springDamping }` · `SpringDescription(mass: springMass, stiffness: springStiffness, damping: springDamping)` · `SPRING_STIFFNESS`, `SPRING_DAMPING`, `SPRING_MASS` |
+
+Rules:
+
+- Animate the content inside the window (opacity and transform), never the OS window itself. Never scale from 0.
+- Motion never delays the first frame or input: the window shows and takes keys at once; the animation is purely
+  visual on top. Shortcut to first painted frame stays within PERF-3 (≤ 100 ms p95 per overlay) and never gets
+  slower because of motion.
+- Reduced motion sets every duration to 0: the OS setting where the toolkit exposes it (CSS
+  `prefers-reduced-motion`, which the generated stylesheet already maps; Flutter `MediaQuery.disableAnimations`
+  through `ArcadeTokens.motion(context, d)`; QML and egui through `Theme.reducedMotion` or the app's own check),
+  plus the app's own setting if it has one (CSS: `<html data-motion="reduced">`). Under reduced motion a spring
+  sets its value directly.
+- egui and softbuffer surfaces sample a curve with `arcade_link::design::ease(motion::EASE_OUT, t)`.
+- `generate.py --check` refuses values that break these rules: an animated keyboard token, a popover outside
+  125–160 ms, a scale outside 0.9–1, an exit longer than the enter, or a spring that overshoots more than 4 % or
+  does not settle in about 200 ms (checked for both the continuous spring and Qt's 16 ms-step SpringAnimation).
+
 ## 5. Components
 
 Every toolkit implements the same set, with the same names, states and measurements as Tools' `style.css`

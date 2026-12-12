@@ -105,5 +105,123 @@ class DesignTests(unittest.TestCase):
         self.run_js(source)
 
 
+# Motion spec v2 (STANDARD.md §4.1): the exact values every toolkit carries.
+MOTION_V2 = {
+    "overlay-in": 160, "overlay-out": 100, "overlay-from-scale": 0.97,
+    "popover-in": 140, "popover-in-min": 125, "popover-in-max": 160, "popover-from-scale": 0.96,
+    "press": 120, "press-scale": 0.97, "hover-in": 80, "keyboard": 0,
+    "ease-out": "cubic-bezier(0.23, 1, 0.32, 1)",
+}
+MOTION_V1 = {"fast": 120, "base": 180, "slow": 260, "easing": "cubic-bezier(0.2, 0, 0, 1)",
+             "tooltip-delay": 500, "toast": 5000, "copied": 1500}
+
+
+def spring_response(stiffness, damping, mass, dt=1e-4, seconds=1.0, band=0.02):
+    """Step response of the continuous spring (Flutter SpringDescription, Rust): (settle s, overshoot)."""
+    x = v = t = peak = 0.0
+    settle = None
+    while t < seconds:
+        v += (stiffness * (1 - x) - damping * v) / mass * dt
+        x += v * dt
+        t += dt
+        peak = max(peak, x)
+        settle = None if abs(1 - x) > band else (settle if settle is not None else t)
+    return settle, peak - 1
+
+
+def qml_spring_response(spring, damping, seconds=1.0, band=0.02):
+    """Qt's SpringAnimation (qquickspringanimation.cpp): 16 ms steps, v += spring*diff - damping*v."""
+    x = v = peak = 0.0
+    settle = None
+    for step in range(int(seconds / 0.016)):
+        v = v + spring * (1 - x) - damping * v
+        x += v * 0.016
+        peak = max(peak, x)
+        t = (step + 1) * 0.016
+        settle = None if abs(1 - x) > band else (settle if settle is not None else t)
+    return settle, peak - 1
+
+
+class MotionV2Tests(unittest.TestCase):
+    def setUp(self):
+        self.tokens = json.loads((ROOT / "design/tokens.json").read_text(encoding="utf-8"))
+        self.motion = self.tokens["motion"]
+
+    def test_motion_v2_tokens_have_the_spec_values(self):
+        for name, value in MOTION_V2.items():
+            self.assertEqual(self.motion.get(name), value, name)
+
+    def test_motion_v1_tokens_are_unchanged(self):
+        for name, value in MOTION_V1.items():
+            self.assertEqual(self.motion[name], value, name)
+
+    def test_spring_settles_in_about_200ms_without_overshoot(self):
+        spring = self.motion["spring"]
+        self.assertEqual(spring["settle"], 200)
+        self.assertEqual(spring["max-overshoot"], 0.04)
+        settle, overshoot = spring_response(spring["stiffness"], spring["damping"], spring["mass"])
+        self.assertLessEqual(overshoot, spring["max-overshoot"])
+        self.assertAlmostEqual(settle, spring["settle"] / 1000, delta=0.025)
+        qml = spring["qml"]
+        settle, overshoot = qml_spring_response(qml["spring"], qml["damping"])
+        self.assertLessEqual(overshoot, spring["max-overshoot"])
+        self.assertAlmostEqual(settle, spring["settle"] / 1000, delta=0.025)
+
+    def test_validation_rejects_a_bouncy_spring_and_animated_keyboard(self):
+        bad = copy.deepcopy(self.tokens)
+        bad["motion"]["spring"]["damping"] = 10
+        self.assertTrue(any("spring" in e for e in generate.validate_motion(bad)))
+        bad = copy.deepcopy(self.tokens)
+        bad["motion"]["keyboard"] = 80
+        self.assertTrue(any("keyboard" in e for e in generate.validate_motion(bad)))
+        bad = copy.deepcopy(self.tokens)
+        bad["motion"]["popover-in"] = 200
+        self.assertTrue(any("popover-in" in e for e in generate.validate_motion(bad)))
+        self.assertEqual(generate.validate_motion(self.tokens), [])
+
+    def test_every_toolkit_carries_motion_v2(self):
+        css = (ROOT / "design/css/arcade.css").read_text(encoding="utf-8")
+        for line in ("--dur-overlay-in: 160ms;", "--dur-overlay-out: 100ms;", "--dur-popover-in: 140ms;",
+                     "--dur-press: 120ms;", "--dur-hover-in: 80ms;", "--dur-spring: 200ms;",
+                     "--ease-out: cubic-bezier(0.23, 1, 0.32, 1);", "--scale-overlay-from: 0.97;",
+                     "--scale-popover-from: 0.96;", "--scale-press: 0.97;", "html[data-motion=\"reduced\"]",
+                     "--dur-fast: 120ms; --dur-base: 180ms; --dur-slow: 260ms; --ease: cubic-bezier(0.2, 0, 0, 1);"):
+            self.assertTrue(line in css, line)
+        qml = (ROOT / "design/qml/Arcade/Theme.qml").read_text(encoding="utf-8")
+        for line in ("readonly property int durationOverlayIn: reducedMotion ? 0 : 160",
+                     "readonly property int durationOverlayOut: reducedMotion ? 0 : 100",
+                     "readonly property int durationPopoverIn: reducedMotion ? 0 : 140",
+                     "readonly property int durationPress: reducedMotion ? 0 : 120",
+                     "readonly property int durationHoverIn: reducedMotion ? 0 : 80",
+                     "readonly property real overlayFromScale: 0.97", "readonly property real popoverFromScale: 0.96",
+                     "readonly property real pressScale: 0.97",
+                     "readonly property var easeOut: [0.23, 1, 0.32, 1, 1, 1]",
+                     "readonly property real springSpring: 6.5", "readonly property real springDamping: 0.5",
+                     "readonly property int durationFast: reducedMotion ? 0 : 120"):
+            self.assertTrue(line in qml, line)
+        dart = (ROOT / "design/dart/arcade_theme.dart").read_text(encoding="utf-8")
+        for line in ("static const Duration overlayIn = Duration(milliseconds: 160);",
+                     "static const Duration overlayOut = Duration(milliseconds: 100);",
+                     "static const Duration popoverIn = Duration(milliseconds: 140);",
+                     "static const Duration press = Duration(milliseconds: 120);",
+                     "static const Duration hoverIn = Duration(milliseconds: 80);",
+                     "static const Curve easeOut = Cubic(0.23, 1, 0.32, 1);",
+                     "static const double overlayFromScale = 0.97;", "static const double springStiffness = 600;",
+                     "static const double springDamping = 44;", "static const double springMass = 1;",
+                     "static const Curve easing = Cubic(0.2, 0, 0, 1);"):
+            self.assertTrue(line in dart, line)
+        rust = (ROOT / "crates/arcade-link/src/design/tokens.rs").read_text(encoding="utf-8")
+        for line in ("pub const OVERLAY_IN_MS: u64 = 160;", "pub const OVERLAY_OUT_MS: u64 = 100;",
+                     "pub const POPOVER_IN_MS: u64 = 140;", "pub const PRESS_MS: u64 = 120;",
+                     "pub const HOVER_IN_MS: u64 = 80;", "pub const KEYBOARD_MS: u64 = 0;",
+                     "pub const SPRING_SETTLE_MS: u64 = 200;",
+                     "pub const EASE_OUT: [f32; 4] = [0.23, 1.0, 0.32, 1.0];",
+                     "pub const OVERLAY_FROM_SCALE: f32 = 0.97;", "pub const POPOVER_FROM_SCALE: f32 = 0.96;",
+                     "pub const PRESS_SCALE: f32 = 0.97;", "pub const SPRING_STIFFNESS: f32 = 600.0;",
+                     "pub const SPRING_DAMPING: f32 = 44.0;", "pub const SPRING_MASS: f32 = 1.0;",
+                     "pub const EASING: [f32; 4] = [0.2, 0.0, 0.0, 1.0];"):
+            self.assertTrue(line in rust, line)
+
+
 if __name__ == "__main__":
     unittest.main()

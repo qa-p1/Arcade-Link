@@ -125,6 +125,35 @@ operations) and `inter_font_bytes()`.
 - `arcade_link::diagnostics::Header` (Qt: `DiagnosticsHeader`): the first lines
   of every app's "Copy diagnostics".
 
+### Motion (spec v2)
+
+Link 1.3.5 adds the motion spec v2 tokens next to the original `fast`/`base`/`slow`
+ones, which keep their values ([`STANDARD.md` §4.1](STANDARD.md#41-motion-spec-v2)):
+overlays enter in 160 ms with `cubic-bezier(0.23, 1, 0.32, 1)` from scale 0.97
+and opacity 0, exit with a 100 ms fade or instantly, popovers take 125–160 ms
+(140 by default) from scale 0.96 at their trigger, a pointer press scales to
+0.97 over 120 ms, hover may fade in over 80 ms, keyboard-driven changes are not
+animated, and drag/drop/reorder uses one spring that settles in about 200 ms
+with no more than 4 % overshoot. Reduced motion makes all of them 0.
+
+| Toolkit | Where |
+|---|---|
+| CSS | `--dur-overlay-in`, `--dur-overlay-out`, `--dur-popover-in`, `--dur-press`, `--dur-hover-in`, `--dur-spring`, `--dur-keyboard`, `--ease-out`, `--scale-overlay-from`, `--scale-popover-from`, `--scale-press`; all durations are `0ms` under `prefers-reduced-motion` or `<html data-motion="reduced">` |
+| QML | `Theme.durationOverlayIn` … `Theme.durationSpring` (0 when `Theme.reducedMotion`), `Theme.easeOut`, `Theme.overlayFromScale`, `Theme.popoverFromScale`, `Theme.pressScale`, `Theme.springSpring`/`springDamping` for `SpringAnimation` |
+| Dart | `ArcadeTokens.overlayIn` … `ArcadeTokens.spring`, `easeOut`, the scales, `springMass`/`springStiffness`/`springDamping` for `SpringDescription`, and `ArcadeTokens.motion(context, d)` for reduced motion |
+| Rust / egui / softbuffer | `design::motion::{OVERLAY_IN_MS, …, EASE_OUT, SPRING_*}` and `design::ease(curve, t)` to sample a curve |
+
+An overlay example in CSS:
+
+```css
+.overlay { animation: overlay-in var(--dur-overlay-in) var(--ease-out); }
+@keyframes overlay-in { from { opacity: 0; transform: scale(var(--scale-overlay-from)); } }
+.result.selected { transition: none; }  /* keyboard selection moves instantly */
+```
+
+Apps pick the tokens up when they move their Link pin to 1.3.5 or later; nothing
+changes for an app until it does.
+
 ### Readable foregrounds
 
 Keep status and app accent tokens for fills. Use `--ok-ink`, `--warn-ink`,

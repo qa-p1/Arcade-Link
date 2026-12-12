@@ -62,6 +62,24 @@ abstract final class ArcadeTokens {
   static const Duration tooltipDelay = Duration(milliseconds: 500);
   static const Duration toast = Duration(milliseconds: 5000);
   static const Duration copied = Duration(milliseconds: 1500);
+  // Motion spec v2 (STANDARD.md §4.1). Use [motion] so reduced motion gives Duration.zero.
+  static const Duration overlayIn = Duration(milliseconds: 160);
+  static const Duration overlayOut = Duration(milliseconds: 100);
+  static const Duration popoverIn = Duration(milliseconds: 140);
+  static const Duration press = Duration(milliseconds: 120);
+  static const Duration hoverIn = Duration(milliseconds: 80);
+  static const Duration spring = Duration(milliseconds: 200);
+  static const Curve easeOut = Cubic(0.23, 1, 0.32, 1);
+  static const double overlayFromScale = 0.97;
+  static const double popoverFromScale = 0.96;
+  static const double pressScale = 0.97;
+  /// SpringDescription(mass: springMass, stiffness: springStiffness, damping: springDamping).
+  static const double springMass = 1;
+  static const double springStiffness = 600;
+  static const double springDamping = 44;
+  /// [duration], or zero when the platform asks for reduced motion.
+  static Duration motion(BuildContext context, Duration duration) =>
+      (MediaQuery.maybeOf(context)?.disableAnimations ?? false) ? Duration.zero : duration;
   static const String fontFamily = 'Inter';
   static const List<String> monoFallback = <String>['JetBrains Mono', 'Cascadia Mono', 'Menlo', 'Consolas', 'monospace'];
   /// Colour emoji after Inter, so emoji never render as tiny monochrome glyphs (Clipboard CB-10).

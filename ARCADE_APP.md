@@ -67,6 +67,7 @@ Create a new app from the template (`template/`, published as `qa-p1/Arcade-temp
 | UI-4 (D) | MUST: global shortcuts use the portal or Hyprland runtime bindings, warn about clashes, and fall back to a documented manual binding. |
 | UI-5 (D) | MUST: use the Link design kit (tokens, fonts, icons, wording); look the same as the fleet in empty, list, settings, error, light and dark states. |
 | A11Y-1 (D) | MUST: everything is reachable by keyboard, focus is visible, text and controls meet WCAG AA contrast, layouts work at 125–150 % scaling, and reduced motion is respected. |
+| UI-6 (D) | SHOULD: motion follows the kit's motion spec v2 ([`design/STANDARD.md`](design/STANDARD.md#41-motion-spec-v2) §4.1, Link ≥ 1.3.5): overlays enter in 160 ms ease-out from scale 0.97 and opacity 0 and exit in ≤ 100 ms or instantly; popovers 125–160 ms from scale 0.96 at their trigger; press scale 0.97 over 120 ms; keyboard-driven changes are not animated; one spring for drag and reorder; reduced motion sets everything to 0. Motion never delays the first frame or input. |
 
 ## Budgets
 
@@ -74,6 +75,7 @@ Create a new app from the template (`template/`, published as `qa-p1/Arcade-temp
 |---|---|
 | PERF-1 (H) | MUST: background-idle memory within the app's budget (PSS/RSS MB): Tools 30/50, Box 60/80, Look 50/70, Find 42/48, Lens 8/8, Shelf 40/48, Wheel 30/50, Clipboard 105/130, Control 8/12 (its shortcut keeper; see the on-demand profile); a new app gets a budget in this table before release. All apps together stay under 500/500 in the background. |
 | PERF-2 (H) | MUST: cold start, show latency and disk use within the budgets in the app's spec; the installer cache is bounded. |
+| PERF-3 (H, advisory) | ADVISORY, not enforced yet: every overlay paints its first frame within 100 ms (p95) of its global shortcut, measured from the key press to the first painted frame, on a warm instance. Keeping a surface warm for this must stay inside PERF-1: bounded (e.g. released 60 s after hide), no resident pre-warming that raises idle memory meaningfully. `arcade-link conformance` lists it as SKIP and no gate fails on it; it becomes a MUST only in a later Link release that says so. |
 
 ## On-demand profile
 
