@@ -25,6 +25,13 @@ part, works as before, and every new behaviour degrades to today's when a peer a
   single-animation rule (skip the app's own entrance while Hyprland animates), and `status.firstFrameMs {last, p95, samples}` from Rust `perf::FirstFrameStats` and Qt
   `FirstFrameStats`; `spec/vectors/first-frame.json`. `arcade-link conformance` now reads `firstFrameMs` from
   `--status` and prints it on the PERF-3 line, which stays advisory (`SKIP`, never a failure).
+- **Shortcut recording and conflicts (SPEC §8.5).** `hotkeys::record` (Windows: a low-level keyboard hook for one
+  recording, so Win combinations, Print Screen and chords other programs hold can be picked), `hotkeys::probe`
+  (would the OS hand the chord out), `hotkeys::system_action` (the bundled Windows and macOS system sheets),
+  `hotkeys::check` (one conflict, best first: an Arcade peer, a known OS shortcut, a chord another program holds)
+  and `hotkeys::release_from_peer`. The egui `ShortcutRecorder` uses them: `row_checked`/`show_checked` offer
+  **Take it from <App>** or **Use anyway** only where that can work, and `take_overwritten` reports what was taken.
+  `app.shortcuts.set` with an empty accelerator clears a binding.
 - **`shortcut.used` event.** `Server::publish_shortcut_used` (Qt `publishShortcutUsed`) tells `app.event`
   subscribers that one of the app's own global shortcuts fired; Tools' tour listens for it.
 - **More contrast in the design kit.** `tokens.json` `contrast.more` moves text, secondary text and lines in OKLCH
@@ -52,6 +59,16 @@ part, works as before, and every new behaviour degrades to today's when a peer a
   Existing users keep their shortcuts.
 - **Overlays (STANDARD §7):** opaque on Linux as before; on Windows 11 and macOS an overlay may use the system
   material. Overlays end in a fallback row instead of "No matches".
+
+### Fixed
+
+- **Shortcut recorder.** egui's names for `=`, `[`, `]` and `` ` `` (`Equals`, `OpenBracket`, `CloseBracket`,
+  `Backtick`) were refused, so Ctrl+Alt+[ and similar couldn't be picked; `normalize()` accepts them (Rust, Qt and
+  the Python validator; new vectors), and the recorder reads physical keys, so Shift+/ records as Shift+Slash, not
+  "Questionmark". Shift alone plus a typing or selection key is refused with a reason instead of being registered.
+- **Recording in egui and Tauri apps on Windows.** The low-level hook heard nothing while the app's own window was in
+  front, because Windows skips a process's own hook when it takes raw keyboard input (winit always does). The
+  recording now sets the raw keyboard registrations aside and restores them when it ends.
 
 ## [1.3.5] — 2026-12-11
 

@@ -36,6 +36,7 @@ pub mod engines;
 pub mod error;
 pub mod form;
 pub mod handoff;
+pub mod hotkeys;
 #[cfg(feature = "install")]
 pub mod install;
 pub mod logs;
