@@ -190,6 +190,11 @@ jobs:
         os: [ubuntu-24.04, windows-latest, macos-latest]
     steps:
       - uses: actions/checkout@v7
+      # install-qt-action runs apt-get update on Linux; packages.microsoft.com answers 403 for the runner's
+      # preinstalled source, which fails it.
+      - name: Drop the runner's Microsoft apt source
+        if: runner.os == 'Linux'
+        run: sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list /etc/apt/sources.list.d/microsoft-prod.sources
       # It takes under a minute; a stalled mirror download once held a job for 1h46m, so cap it and try once
       # more (as Arcade-Shelf does).
       - name: Install Qt
