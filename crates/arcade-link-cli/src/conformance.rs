@@ -57,15 +57,16 @@ pub fn run(args: &[String]) -> Result<(), String> {
     };
     let package = target.is_file();
     let on_demand = static_checks(&tree, package, &mut report);
-    match &binary {
+    let status = match &binary {
         Some(b) => runtime_checks(b, &scratch, &mut report),
         None => {
-            for id in ["CLI-1", "CLI-2", "CLI-3", "CLI-4", "FS-1"] {
+            for id in ["CLI-1", "CLI-2", "CLI-3", "CLI-4", "LINK-4", "FS-1"] {
                 report.add(id, Status::Skip, "no --binary given");
             }
+            None
         }
-    }
-    harness_checks(on_demand, &mut report);
+    };
+    harness_checks(on_demand, status.as_ref(), &mut report);
     let _ = std::fs::remove_dir_all(&scratch);
 
     let failed = report.0.iter().filter(|(_, s, _)| *s == Status::Fail).count();
@@ -85,8 +86,9 @@ pub fn run(args: &[String]) -> Result<(), String> {
 }
 
 /// Rules checked only in the desktop harness, reported here as SKIP. PERF-3 is
-/// advisory: listed so apps see it, never a failure until ARCADE_APP.md makes it a MUST.
-fn harness_checks(on_demand: bool, report: &mut Report) {
+/// advisory: listed so apps see it (with the app's own `firstFrameMs` when `--status` reports it), never a
+/// failure until ARCADE_APP.md makes it a MUST.
+fn harness_checks(on_demand: bool, status: Option<&Value>, report: &mut Report) {
     for id in ["RT-1", "RT-2", "RT-3", "RT-4", "RT-5", "RT-6", "UI-1", "UI-2", "UI-3", "PERF-1", "PERF-2"] {
         if id == "UI-3" && on_demand {
             report.add(id, Status::Skip, "not applicable: on-demand app, no tray (ARCADE_APP.md on-demand profile)");
@@ -94,7 +96,26 @@ fn harness_checks(on_demand: bool, report: &mut Report) {
             report.add(id, Status::Skip, "desktop harness check (desktop-e2e.yml)");
         }
     }
-    report.add("PERF-3", Status::Skip, "advisory, not enforced yet: shortcut to first painted frame <= 100 ms p95 per overlay");
+    report.add("PERF-3", Status::Skip, perf3_detail(status));
+}
+
+/// PERF-3's advisory line: what `--status` says about `firstFrameMs` (SPEC §7.1), never a verdict.
+fn perf3_detail(status: Option<&Value>) -> String {
+    const RULE: &str = "advisory, not enforced yet: shortcut to first painted frame <= 100 ms p95 per overlay";
+    let Some(status) = status else { return RULE.into() };
+    // `status.firstFrameMs` (app.status shape) or a top-level `firstFrameMs` (a flat --status line).
+    let declared = status.get("status").and_then(|s| s.get("firstFrameMs")).or_else(|| status.get("firstFrameMs")).is_some();
+    if !declared {
+        return format!("{RULE}; --status reports no firstFrameMs");
+    }
+    match arcade_link::perf::read_first_frame(status) {
+        Some((_, None, 0)) => format!("{RULE}; firstFrameMs reported, no shows yet"),
+        Some((last, p95, samples)) => {
+            let ms = |v: Option<u64>| v.map(|v| format!("{v} ms")).unwrap_or_else(|| "none".into());
+            format!("{RULE}; firstFrameMs last {}, p95 {} over {samples} shows", ms(last), ms(p95))
+        }
+        None => format!("{RULE}; firstFrameMs is malformed (want {{last, p95, samples}})"),
+    }
 }
 
 fn tempdir(name: &str) -> Result<PathBuf, String> {
@@ -377,8 +398,10 @@ impl Isolated {
     }
 }
 
-fn runtime_checks(binary: &Path, scratch: &Path, r: &mut Report) {
+/// Runs the binary's standard commands; returns its `--status` object for the advisory PERF-3 line.
+fn runtime_checks(binary: &Path, scratch: &Path, r: &mut Report) -> Option<Value> {
     let env = Isolated::new(scratch);
+    let mut status = None;
 
     match env.run(binary, &["--status"]) {
         Ok((code, out, err)) => {
@@ -386,6 +409,7 @@ fn runtime_checks(binary: &Path, scratch: &Path, r: &mut Report) {
             let parsed = lines.first().and_then(|l| serde_json::from_str::<Value>(l).ok());
             // 3 is the LSB status code for "not running".
             let ok = (code == 0 || code == 3) && lines.len() == 1 && parsed.as_ref().is_some_and(Value::is_object);
+            status = parsed.filter(Value::is_object);
             r.check("CLI-1", ok, "--status prints one line of JSON", format!("exit {code}, {} stdout lines, stderr: {}", lines.len(), first_line(&err)));
         }
         Err(e) => r.add("CLI-1", Status::Fail, e),
@@ -417,10 +441,20 @@ fn runtime_checks(binary: &Path, scratch: &Path, r: &mut Report) {
 
     match env.run(binary, &["--arcade-manifest"]) {
         Ok((code, out, err)) => match arcade_link::Manifest::from_json(out.trim()) {
-            Ok(m) => r.check("CLI-4", code == 0, format!("manifest for {} {}", m.id, m.version), format!("exit {code}")),
-            Err(e) => r.add("CLI-4", Status::Fail, format!("exit {code}: {e}; stderr: {}", first_line(&err))),
+            Ok(m) => {
+                r.check("CLI-4", code == 0, format!("manifest for {} {}", m.id, m.version), format!("exit {code}"));
+                let raw: Value = serde_json::from_str(out.trim()).unwrap_or(Value::Null);
+                link4(raw.get("search"), r);
+            }
+            Err(e) => {
+                r.add("CLI-4", Status::Fail, format!("exit {code}: {e}; stderr: {}", first_line(&err)));
+                r.add("LINK-4", Status::Skip, "no manifest to read");
+            }
         },
-        Err(e) => r.add("CLI-4", Status::Fail, e),
+        Err(e) => {
+            r.add("CLI-4", Status::Fail, e);
+            r.add("LINK-4", Status::Skip, "no manifest to read");
+        }
     }
 
     // FS-1: everything the commands above wrote is under arcade/.
@@ -429,6 +463,25 @@ fn runtime_checks(binary: &Path, scratch: &Path, r: &mut Report) {
     let stray: Vec<String> =
         written.iter().filter_map(|p| p.strip_prefix(&env.home).ok()).map(|p| p.to_string_lossy().into_owned()).filter(|p| !is_allowed_path(p)).collect();
     r.check("FS-1", stray.is_empty(), "files only under arcade/ folders", format!("written outside arcade/: {stray:?}"));
+    status
+}
+
+/// LINK-4 (Link 1.4): a declared `search` field must be well formed; declaring none is fine.
+fn link4(search: Option<&Value>, r: &mut Report) {
+    match search {
+        None | Some(Value::Null) => r.add("LINK-4", Status::Pass, "no search provider declared (optional)"),
+        Some(v) => match arcade_link::search::provider_problem(v) {
+            None => {
+                let p = arcade_link::search::SearchProvider::parse(v).expect("well formed");
+                let mode = match p.mode {
+                    arcade_link::search::SearchMode::Live => "live",
+                    arcade_link::search::SearchMode::Snapshot => "snapshot",
+                };
+                r.add("LINK-4", Status::Pass, format!("{mode} search provider \"{}\"", p.title));
+            }
+            Some(problem) => r.add("LINK-4", Status::Fail, format!("manifest search field: {problem}")),
+        },
+    }
 }
 
 fn is_allowed_path(rel: &str) -> bool {
@@ -482,10 +535,43 @@ mod tests {
     }
 
     #[test]
+    fn perf3_reads_first_frame_ms_from_status_and_never_fails() {
+        let cases = [
+            (json!({"app": "arcade.x"}), "reports no firstFrameMs"),
+            (json!({"status": {"firstFrameMs": {"last": null, "p95": null, "samples": 0}}}), "no shows yet"),
+            (json!({"firstFrameMs": {"last": 40, "p95": 90, "samples": 12}}), "last 40 ms, p95 90 ms over 12 shows"),
+            (json!({"firstFrameMs": {"last": "x", "samples": 1}}), "malformed"),
+        ];
+        for (status, want) in cases {
+            let mut r = Report(Vec::new());
+            harness_checks(false, Some(&status), &mut r);
+            let perf3 = r.0.iter().find(|(id, _, _)| id == "PERF-3").unwrap();
+            assert_eq!(perf3.1, Status::Skip);
+            assert!(perf3.2.contains(want), "{status}: {}", perf3.2);
+        }
+    }
+
+    #[test]
+    fn link4_checks_a_declared_search_field_only() {
+        let run = |v: Option<Value>| {
+            let mut r = Report(Vec::new());
+            link4(v.as_ref(), &mut r);
+            r.0.remove(0)
+        };
+        assert_eq!(run(None).1, Status::Pass);
+        let live = run(Some(json!({"mode": "live", "title": "Tools", "kinds": ["tool"]})));
+        assert_eq!((live.1, live.2.as_str()), (Status::Pass, "live search provider \"Tools\""));
+        assert_eq!(run(Some(json!({"mode": "snapshot", "title": "Apps"}))).1, Status::Pass);
+        for bad in [json!({"mode": "push", "title": "x"}), json!({"mode": "live"}), json!({"mode": "live", "title": "x", "kinds": [1]}), json!(3)] {
+            assert_eq!(run(Some(bad.clone())).1, Status::Fail, "{bad}");
+        }
+    }
+
+    #[test]
     fn perf3_is_reported_as_advisory_and_never_fails() {
         for on_demand in [false, true] {
             let mut r = Report(Vec::new());
-            harness_checks(on_demand, &mut r);
+            harness_checks(on_demand, None, &mut r);
             let perf3 = r.0.iter().find(|(id, _, _)| id == "PERF-3").expect("PERF-3 listed");
             assert_eq!(perf3.1, Status::Skip);
             assert!(perf3.2.contains("advisory"), "{}", perf3.2);

@@ -94,6 +94,8 @@ abstract final class ArcadeTokens {
   static const TextStyle textCaption = TextStyle(fontFamily: fontFamily, fontFamilyFallback: fontFamilyFallback, fontSize: 11.5, height: 1.391, fontWeight: FontWeight.w500);
   static const TextStyle textMono = TextStyle(fontFamily: fontFamily, fontFamilyFallback: fontFamilyFallback, fontSize: 12, height: 1.5, fontWeight: FontWeight.w400);
   static const TextStyle textLauncher = TextStyle(fontFamily: fontFamily, fontFamilyFallback: fontFamilyFallback, fontSize: 18, height: 1.333, fontWeight: FontWeight.w400);
+  static const TextStyle textOverlay = TextStyle(fontFamily: fontFamily, fontFamilyFallback: fontFamilyFallback, fontSize: 15, height: 1.333, fontWeight: FontWeight.w400);
+  static const TextStyle textOverlaySub = TextStyle(fontFamily: fontFamily, fontFamilyFallback: fontFamilyFallback, fontSize: 14, height: 1.286, fontWeight: FontWeight.w400);
 }
 
 /// Theme colours: shared neutrals and status, plus the app's accent.
@@ -126,15 +128,15 @@ class ArcadeColors extends ThemeExtension<ArcadeColors> {
   final Color dangerInk;
   final Color accentInk;
 
-  /// The light palette with [appId]'s accent.
-  factory ArcadeColors.light(String appId) {
+  /// The light palette with [appId]'s accent; [moreContrast] is the More contrast setting (Link 1.4).
+  factory ArcadeColors.light(String appId, {bool moreContrast = false}) {
     final a = arcadeAccents[appId] ?? arcadeAccents['arcade.tools']!;
-    return ArcadeColors(bg: const Color(0xfff6f7f9), panel: const Color(0xffffffff), sunken: const Color(0xfff1f3f5), hover: const Color(0xffeceef1), line: const Color(0xffe3e6ea), lineStrong: const Color(0xffd3d7dd), text: const Color(0xff16191f), muted: const Color(0xff5f6672), faint: const Color(0xff8b929c), scrim: const Color(0x660a0d12), knob: const Color(0xffffffff), onFill: const Color(0xffffffff), ok: const Color(0xff168a4c), okSoft: const Color(0xffe5f4ec), warn: const Color(0xffa8700a), warnSoft: const Color(0xfffbf1dc), danger: const Color(0xffc43d3d), dangerSoft: const Color(0xfffbe9e9), accent: a.light, accentText: a.textLight, accentSoft: a.softLight, okInk: const Color(0xff167c47), warnInk: const Color(0xff92630d), dangerInk: const Color(0xffc13c3c), accentInk: a.inkLight);
+    return ArcadeColors(bg: const Color(0xfff6f7f9), panel: const Color(0xffffffff), sunken: const Color(0xfff1f3f5), hover: const Color(0xffeceef1), line: moreContrast ? const Color(0xffc3c5c9) : const Color(0xffe3e6ea), lineStrong: moreContrast ? const Color(0xff85898e) : const Color(0xffd3d7dd), text: moreContrast ? const Color(0xff06080d) : const Color(0xff16191f), muted: moreContrast ? const Color(0xff49505b) : const Color(0xff5f6672), faint: moreContrast ? const Color(0xff656c75) : const Color(0xff8b929c), scrim: const Color(0x660a0d12), knob: const Color(0xffffffff), onFill: const Color(0xffffffff), ok: const Color(0xff168a4c), okSoft: const Color(0xffe5f4ec), warn: const Color(0xffa8700a), warnSoft: const Color(0xfffbf1dc), danger: const Color(0xffc43d3d), dangerSoft: const Color(0xfffbe9e9), accent: a.light, accentText: a.textLight, accentSoft: a.softLight, okInk: const Color(0xff167c47), warnInk: const Color(0xff92630d), dangerInk: const Color(0xffc13c3c), accentInk: a.inkLight);
   }
-  /// The dark palette with [appId]'s accent.
-  factory ArcadeColors.dark(String appId) {
+  /// The dark palette with [appId]'s accent; [moreContrast] is the More contrast setting (Link 1.4).
+  factory ArcadeColors.dark(String appId, {bool moreContrast = false}) {
     final a = arcadeAccents[appId] ?? arcadeAccents['arcade.tools']!;
-    return ArcadeColors(bg: const Color(0xff111317), panel: const Color(0xff16181d), sunken: const Color(0xff1b1e24), hover: const Color(0xff22262d), line: const Color(0xff262a31), lineStrong: const Color(0xff323741), text: const Color(0xffe6e8ec), muted: const Color(0xff9097a2), faint: const Color(0xff656b76), scrim: const Color(0x990a0d12), knob: const Color(0xffffffff), onFill: const Color(0xff0b0d10), ok: const Color(0xff5fd08f), okSoft: const Color(0xff1b2d23), warn: const Color(0xffe8b04b), warnSoft: const Color(0xff2d2617), danger: const Color(0xfff07a7a), dangerSoft: const Color(0xff2f1c1e), accent: a.dark, accentText: a.textDark, accentSoft: a.softDark, okInk: const Color(0xff5fd08f), warnInk: const Color(0xffe8b04b), dangerInk: const Color(0xfff07a7a), accentInk: a.inkDark);
+    return ArcadeColors(bg: const Color(0xff111317), panel: const Color(0xff16181d), sunken: const Color(0xff1b1e24), hover: const Color(0xff22262d), line: moreContrast ? const Color(0xff3a3e46) : const Color(0xff262a31), lineStrong: moreContrast ? const Color(0xff656b76) : const Color(0xff323741), text: moreContrast ? const Color(0xfff3f5f9) : const Color(0xffe6e8ec), muted: moreContrast ? const Color(0xffa2aab5) : const Color(0xff9097a2), faint: moreContrast ? const Color(0xff828894) : const Color(0xff656b76), scrim: const Color(0x990a0d12), knob: const Color(0xffffffff), onFill: const Color(0xff0b0d10), ok: const Color(0xff5fd08f), okSoft: const Color(0xff1b2d23), warn: const Color(0xffe8b04b), warnSoft: const Color(0xff2d2617), danger: const Color(0xfff07a7a), dangerSoft: const Color(0xff2f1c1e), accent: a.dark, accentText: a.textDark, accentSoft: a.softDark, okInk: const Color(0xff5fd08f), warnInk: const Color(0xffe8b04b), dangerInk: const Color(0xfff07a7a), accentInk: a.inkDark);
   }
 
   @override

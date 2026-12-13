@@ -1,14 +1,14 @@
 {
-  "comment": "Default global shortcuts for new installs (STANDARD.md §10). Canonical Link notation; Super is Cmd on macOS. design/generate.py --check fails when two Arcade defaults clash on any OS. Existing users keep the shortcut they have.",
+  "comment": "Default global shortcuts for new installs (STANDARD.md §10, design/SHORTCUTS.md). Canonical Link notation; Super is Cmd on macOS, Alt is Option. Link 1.4: new macOS installs use the Option+Command family. design/generate.py --check fails when two Arcade defaults clash on any OS. Existing users keep the shortcut they have.",
   "shortcuts": [
-    {"app": "arcade.box", "action": "Open Box", "linux": "Ctrl+Alt+Space", "windows": "Ctrl+Alt+Space", "macos": "Ctrl+Alt+Space"},
-    {"app": "arcade.look", "action": "Preview the selection", "linux": "Ctrl+Alt+Shift+Space", "windows": "Ctrl+Alt+Shift+Space", "macos": "Ctrl+Alt+Shift+Space"},
-    {"app": "arcade.find", "action": "Open Find", "linux": "Ctrl+Alt+F", "windows": "Ctrl+Alt+F", "macos": "Ctrl+Alt+F"},
-    {"app": "arcade.lens", "action": "Capture", "linux": "Ctrl+Alt+Shift+L", "windows": "Ctrl+Alt+Shift+L", "macos": "Ctrl+Alt+Shift+L", "note": "Ctrl+Alt+L locks the screen on several desktops."},
-    {"app": "arcade.shelf", "action": "Open Shelf", "linux": "Ctrl+Alt+S", "windows": "Ctrl+Alt+S", "macos": "Ctrl+Alt+S"},
-    {"app": "arcade.clipboard", "action": "Open Clipboard", "linux": "Ctrl+Alt+V", "windows": "Ctrl+Alt+V", "macos": "Ctrl+Alt+V"},
+    {"app": "arcade.box", "action": "Open Box", "linux": "Ctrl+Alt+Space", "windows": "Ctrl+Alt+Space", "macos": "Shift+Super+Space", "note": "macOS: Shift+Command+Space, because Option+Command+Space opens Finder's search window."},
+    {"app": "arcade.look", "action": "Preview the selection", "linux": "Ctrl+Alt+Shift+Space", "windows": "Ctrl+Alt+Shift+Space", "macos": "Alt+Super+Y", "note": "macOS: Option+Command+Space opens Finder's search window, so Look takes Option+Command+Y (Finder's Quick Look is Command+Y)."},
+    {"app": "arcade.find", "action": "Open Find", "linux": "Ctrl+Alt+F", "windows": "Ctrl+Alt+F", "macos": "Alt+Super+F"},
+    {"app": "arcade.lens", "action": "Capture", "linux": "Ctrl+Alt+Shift+L", "windows": "Ctrl+Alt+Shift+L", "macos": "Alt+Shift+Super+L", "note": "Ctrl+Alt+L locks the screen on several desktops."},
+    {"app": "arcade.shelf", "action": "Open Shelf", "linux": "Ctrl+Alt+S", "windows": "Ctrl+Alt+S", "macos": "Alt+Super+S"},
+    {"app": "arcade.clipboard", "action": "Open Clipboard", "linux": "Ctrl+Alt+V", "windows": "Ctrl+Alt+V", "macos": "Alt+Super+V"},
     {"app": "arcade.wheel", "action": "Hold to open Wheel", "linux": "F8", "windows": "F8", "macos": "F8", "mode": "hold", "note": "Documented exception: hold-to-open needs one key."},
     {"app": "arcade.tools", "action": "Show the shortcut sheet", "linux": "Super+Slash", "windows": "Super+Slash", "macos": "Super+Slash", "note": "Documented exception: the cheat-sheet convention."},
-    {"app": "arcade.control", "action": "Open the apps popup", "linux": "Super+U", "windows": "Ctrl+Alt+U", "macos": "Ctrl+Alt+U", "note": "Windows reserves Win+U and macOS uses Cmd+U for underline. The processes popup (Super+Shift+U, Ctrl+Alt+P) is in Control's own shortcut sheet."}
+    {"app": "arcade.control", "action": "Open the apps popup", "linux": "Super+U", "windows": "Ctrl+Alt+U", "macos": "Alt+Super+U", "note": "Windows reserves Win+U. The processes popup (Super+Shift+U, Ctrl+Alt+P, Option+Command+P on macOS) is in Control's own shortcut sheet."}
   ]
 }

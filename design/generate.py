@@ -55,6 +55,48 @@ def mix(fg: str, bg: str, amount: float) -> str:
     return "#" + "".join(f"{round(b[i] + amount * (f[i] - b[i])):02x}" for i in range(3))
 
 
+# OKLab / OKLCH (Björn Ottosson's matrices), for the More contrast neutrals.
+
+def _linear(c: float) -> float:
+    return c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4
+
+
+def _gamma(c: float) -> float:
+    return 12.92 * c if c <= 0.0031308 else 1.055 * c ** (1 / 2.4) - 0.055
+
+
+def oklch(hex_colour: str) -> tuple[float, float, float]:
+    r, g, b = (_linear(v / 255) for v in rgb(hex_colour))
+    l_ = (0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b) ** (1 / 3)
+    m_ = (0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b) ** (1 / 3)
+    s_ = (0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b) ** (1 / 3)
+    lab_l = 0.2104542553 * l_ + 0.7936177850 * m_ - 0.0040720468 * s_
+    lab_a = 1.9779984951 * l_ - 2.4285922050 * m_ + 0.4505937099 * s_
+    lab_b = 0.0259040371 * l_ + 0.7827717662 * m_ - 0.8086757660 * s_
+    return lab_l, math.hypot(lab_a, lab_b), math.atan2(lab_b, lab_a)
+
+
+def from_oklch(lightness: float, chroma: float, hue: float) -> str:
+    lab_a, lab_b = chroma * math.cos(hue), chroma * math.sin(hue)
+    l_ = (lightness + 0.3963377774 * lab_a + 0.2158037573 * lab_b) ** 3
+    m_ = (lightness - 0.1055613458 * lab_a - 0.0638541728 * lab_b) ** 3
+    s_ = (lightness - 0.0894841775 * lab_a - 1.2914855480 * lab_b) ** 3
+    r = 4.0767416621 * l_ - 3.3077115913 * m_ + 0.2309699292 * s_
+    g = -1.2684380046 * l_ + 2.6097574011 * m_ - 0.3413193965 * s_
+    b = -0.0041960863 * l_ - 0.7034186147 * m_ + 1.7076147010 * s_
+    return "#" + "".join(f"{round(min(1.0, max(0.0, _gamma(min(1.0, max(0.0, c))))) * 255):02x}" for c in (r, g, b))
+
+
+def more_contrast(tokens: dict, theme: str) -> dict[str, str]:
+    """The neutrals of the More contrast setting: each named neutral moved in OKLCH lightness, hue and chroma kept."""
+    neutral = tokens["neutral"][theme]
+    out = {}
+    for name, delta in tokens["contrast"]["more"][theme].items():
+        lightness, chroma, hue = oklch(neutral[name])
+        out[name] = from_oklch(min(1.0, max(0.0, lightness + delta)), chroma, hue)
+    return out
+
+
 def readable_ink(tokens: dict, theme: str, colour: str, soft: str) -> str:
     """Keep the hue, moving toward text until all component surfaces pass AA.
 
@@ -174,6 +216,21 @@ def validate(tokens: dict, shortcuts: dict, components: str) -> list[str]:
                 if ratio < 4.5:
                     errors.append(f"{theme}: {foreground} on {background} is {ratio:.2f}:1, needs 4.5:1")
         status_inks(tokens, theme)
+    # More contrast: derived in OKLCH from the standard neutrals; text and muted 7:1 (dark muted 6:1), faint 4.5:1,
+    # line-strong 3:1 on bg and panel (WCAG AAA body text, AA for secondary and non-text).
+    for theme in ("light", "dark"):
+        more = tokens["contrast"]["more"][theme]
+        unknown = sorted(set(more) - set(tokens["neutral"][theme]))
+        if unknown:
+            errors.append(f"contrast.more.{theme}: {unknown} are not neutrals")
+            continue
+        neutral = tokens["neutral"][theme] | more_contrast(tokens, theme)
+        wants = {"text": 7.0, "muted": 7.0 if theme == "light" else 6.0, "faint": 4.5, "line-strong": 3.0}
+        for name, minimum in wants.items():
+            for background in ("bg", "panel"):
+                ratio = contrast(neutral[name], neutral[background])
+                if ratio < minimum:
+                    errors.append(f"contrast.more.{theme}: {name} on {background} is {ratio:.2f}:1, needs {minimum}:1")
     for app, accent in tokens["accent"].items():
         pairs = (
             ("light accent vs white", accent["light"], "#ffffff", 4.5),
@@ -478,6 +535,14 @@ def emit_css(tokens: dict, components: str) -> str:
     out.append("    " + accent_vars(tokens, "arcade.tools", "dark"))
     out.append("  }")
     out.append("}")
+    out.append("/* More contrast (Link 1.4): data-contrast=\"more\", or the system's prefers-contrast: more unless the app sets\n   data-contrast=\"standard\". Neutrals derived in OKLCH from the standard ones (tokens.json contrast.more). */")
+    more = {theme: " ".join(f"--{k}: {v};" for k, v in more_contrast(tokens, theme).items()) for theme in ("light", "dark")}
+    auto = 'html:not([data-theme="light"]):not([data-theme="dark"])'
+    out.append(f'html[data-contrast="more"] {{ {more["light"]} }}')
+    out.append(f'html[data-theme="dark"][data-contrast="more"] {{ {more["dark"]} }}')
+    out.append(f'@media (prefers-color-scheme: dark) {{ {auto}[data-contrast="more"] {{ {more["dark"]} }} }}')
+    out.append(f'@media (prefers-contrast: more) {{ html:not([data-contrast]) {{ {more["light"]} }} html[data-theme="dark"]:not([data-contrast]) {{ {more["dark"]} }} }}')
+    out.append(f'@media (prefers-contrast: more) and (prefers-color-scheme: dark) {{ {auto}:not([data-contrast]) {{ {more["dark"]} }} }}')
     out.append("")
     out.append("/* App accents */")
     auto_dark = 'html:not([data-theme="light"]):not([data-theme="dark"])'
@@ -526,13 +591,20 @@ def emit_qml_theme(tokens: dict) -> str:
              "    // \"system\", \"light\" or \"dark\": the app's Appearance setting.", "    property string mode: \"system\"",
              "    // The app's Link id, for its accent (e.g. \"arcade.shelf\").", "    property string appId: \"arcade.tools\"",
              "    readonly property bool dark: mode === \"dark\" || (mode === \"system\" && Application.styleHints.colorScheme === Qt.ColorScheme.Dark)", ""]
+    lines.append("    // Link 1.4: the More contrast setting (tokens.json contrast.more, derived in OKLCH).")
+    lines.append("    property bool moreContrast: false")
     names = list(tokens["neutral"]["light"]) + list(tokens["status"]["light"])
+    more = {theme: more_contrast(tokens, theme) for theme in ("light", "dark")}
     for name in names:
         if name == "glyph-filter":
             continue
         group = "neutral" if name in tokens["neutral"]["light"] else "status"
         light, dark = tokens[group]["light"][name], tokens[group]["dark"][name]
-        lines.append(f"    readonly property color {camel(name)}: dark ? {qml_colour(dark)} : {qml_colour(light)}")
+        if name in more["light"] or name in more["dark"]:
+            ml, md = more["light"].get(name, light), more["dark"].get(name, dark)
+            lines.append(f"    readonly property color {camel(name)}: dark ? (moreContrast ? {qml_colour(md)} : {qml_colour(dark)}) : (moreContrast ? {qml_colour(ml)} : {qml_colour(light)})")
+        else:
+            lines.append(f"    readonly property color {camel(name)}: dark ? {qml_colour(dark)} : {qml_colour(light)}")
     for name in ("ok", "warn", "danger"):
         light, dark = (status_inks(tokens, theme)[name] for theme in ("light", "dark"))
         lines.append(f"    readonly property color {name}Ink: dark ? {qml_colour(dark)} : {qml_colour(light)}")
@@ -786,13 +858,17 @@ def emit_dart_theme(tokens: dict) -> str:
         L.append(f"  final Color {f};")
     L.append("")
     for theme in ("light", "dark"):
-        L.append(f"  /// The {theme} palette with [appId]'s accent.")
-        L.append(f"  factory ArcadeColors.{theme}(String appId) {{")
+        L.append(f"  /// The {theme} palette with [appId]'s accent; [moreContrast] is the More contrast setting (Link 1.4).")
+        L.append(f"  factory ArcadeColors.{theme}(String appId, {{bool moreContrast = false}}) {{")
         L.append(f"    final a = arcadeAccents[appId] ?? arcadeAccents['arcade.tools']!;")
+        more = more_contrast(tokens, theme)
         args = []
         for n in names:
             group = "neutral" if n in tokens["neutral"]["light"] else "status"
-            args.append(f"{camel(n)}: const {dart_colour(tokens[group][theme][n])}")
+            if n in more:
+                args.append(f"{camel(n)}: moreContrast ? const {dart_colour(more[n])} : const {dart_colour(tokens[group][theme][n])}")
+            else:
+                args.append(f"{camel(n)}: const {dart_colour(tokens[group][theme][n])}")
         args += [f"accent: a.{theme}", f"accentText: a.text{theme.capitalize()}", f"accentSoft: a.soft{theme.capitalize()}"]
         args += [f"{name}Ink: const {dart_colour(value)}" for name, value in status_inks(tokens, theme).items()]
         args += [f"accentInk: a.ink{theme.capitalize()}"]
@@ -1138,9 +1214,12 @@ def rust_colour(value: str) -> str:
 def emit_rust_tokens(tokens: dict, icons: dict) -> str:
     L = [f"// {HEADER}", "//! Token values for [`crate::design`]. Colours are `0xRRGGBB`; `scrim` is `0xRRGGBBAA`.", "",
          "use super::{Accent, Base, Icon, Ink, TypeStyle};", ""]
-    for theme in ("light", "dark"):
+    for theme, const in (("light", "LIGHT"), ("dark", "DARK"), ("light", "LIGHT_MORE"), ("dark", "DARK_MORE")):
         n, s = tokens["neutral"][theme], tokens["status"][theme]
-        L.append(f"pub(crate) const {theme.upper()}: Base = Base {{")
+        if const.endswith("_MORE"):
+            n = n | more_contrast(tokens, theme)
+            L.append(f"/// {theme.capitalize()} with More contrast (Link 1.4).")
+        L.append(f"pub(crate) const {const}: Base = Base {{")
         for name in ("bg", "panel", "sunken", "hover", "line", "line-strong", "text", "muted", "faint", "knob", "on-fill"):
             L.append(f"    {snake(name)}: {rust_colour(n[name])},")
         L.append(f"    scrim: {rust_colour(n['scrim'])},")

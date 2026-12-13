@@ -56,6 +56,8 @@ Create a new app from the template (`template/`, published as `qa-p1/Arcade-temp
 | LINK-1 (R) | MUST: register with Link (`SPEC.md` §3), speak protocol 1, and send `protocol` in `hello`. |
 | LINK-2 (S) | MUST: pin Arcade Link by tag (`v1.x.y`), never by branch or rev. |
 | LINK-3 (D) | MUST: work with the previous released version of every peer (N-1). |
+| LINK-4 (R) | MUST (Link 1.4): a manifest that declares `search` declares it well formed (`{mode: "live"\|"snapshot", title, kinds?}`, SPEC §4.5); a live provider lists `search.query` and `search.run` in `describe.methods` and answers within 80 ms; a snapshot provider writes its file atomically, within the caps, and removes it when Link is off. A provider returns only what its own UI shows. Declaring a provider is optional. |
+| LINK-5 (D) | SHOULD (Link 1.4): send `app.event` `shortcut.used` (`data.text`: the shortcut id) when one of the app's own global shortcuts fires, and list it in `events`. |
 
 ## Desktop behaviour
 
@@ -63,11 +65,15 @@ Create a new app from the template (`template/`, published as `qa-p1/Arcade-temp
 |---|---|
 | UI-1 (H) | MUST: popups and overlays close only on Escape, choosing an item, the shortcut again, or an explicit outside click; never on pointer leave or focus change. |
 | UI-2 (H) | MUST: Escape goes back one step: a sub-view returns to its parent, a search with text clears it, a destructive dialog is cancelled, and only the top empty view closes. Footer hints say exactly what keys do. |
-| UI-3 (H) | MUST: the tray menu is Open <App>, Open Settings, Restart Arcade <App>, separator, Quit Arcade <App>; the tray is handed to Tools when it hosts and taken back within 1 s. |
+| UI-3 (H) | MUST: the tray menu is Open <App>, Open Settings, Troubleshooting (a submenu holding Restart Arcade <App> and About), separator, Quit Arcade <App>; the tray is handed to Tools when it hosts and taken back within 1 s. Link 1.4 moved Restart into Troubleshooting; a menu with Restart at the top level still passes until Link 2. |
 | UI-4 (D) | MUST: global shortcuts use the portal or Hyprland runtime bindings, warn about clashes, and fall back to a documented manual binding. |
 | UI-5 (D) | MUST: use the Link design kit (tokens, fonts, icons, wording); look the same as the fleet in empty, list, settings, error, light and dark states. |
 | A11Y-1 (D) | MUST: everything is reachable by keyboard, focus is visible, text and controls meet WCAG AA contrast, layouts work at 125–150 % scaling, and reduced motion is respected. |
 | UI-6 (D) | SHOULD: motion follows the kit's motion spec v2 ([`design/STANDARD.md`](design/STANDARD.md#41-motion-spec-v2) §4.1, Link ≥ 1.3.5): overlays enter in 160 ms ease-out from scale 0.97 and opacity 0 and exit in ≤ 100 ms or instantly; popovers 125–160 ms from scale 0.96 at their trigger; press scale 0.97 over 120 ms; keyboard-driven changes are not animated; one spring for drag and reorder; reduced motion sets everything to 0. Motion never delays the first frame or input. |
+| UI-7 (D) | SHOULD (Link 1.4): overlay and list text is at least 14 px at 100 % scale (secondary lines included); the kit's `type.overlay` tokens give the sizes. |
+| UI-8 (D) | SHOULD (Link 1.4): first run shows one welcome card (what the app does, its shortcut, one Try it); each minor release shows one What's new card, once, inside the app that changed. Both can be turned off and never block the first frame. |
+| UI-9 (D) | SHOULD (Link 1.4): new installs on macOS use the Option+Command family (SPEC §8.5); an existing shortcut is never changed. |
+| UI-10 (D) | SHOULD (Link 1.4): on Hyprland only one entrance animation plays: an app that animates its own entry skips it while Hyprland animates (`animations:enabled`), or sets a runtime rule for its own surface (SPEC §7.1); never by editing the user's configuration. |
 
 ## Budgets
 
@@ -75,7 +81,7 @@ Create a new app from the template (`template/`, published as `qa-p1/Arcade-temp
 |---|---|
 | PERF-1 (H) | MUST: background-idle memory within the app's budget (PSS/RSS MB): Tools 30/50, Box 60/80, Look 50/70, Find 42/48, Lens 8/8, Shelf 40/48, Wheel 30/50, Clipboard 105/130, Control 8/12 (its shortcut keeper; see the on-demand profile); a new app gets a budget in this table before release. All apps together stay under 500/500 in the background. |
 | PERF-2 (H) | MUST: cold start, show latency and disk use within the budgets in the app's spec; the installer cache is bounded. |
-| PERF-3 (H, advisory) | ADVISORY, not enforced yet: every overlay paints its first frame within 100 ms (p95) of its global shortcut, measured from the key press to the first painted frame, on a warm instance. Keeping a surface warm for this must stay inside PERF-1: bounded (e.g. released 60 s after hide), no resident pre-warming that raises idle memory meaningfully. `arcade-link conformance` lists it as SKIP and no gate fails on it; it becomes a MUST only in a later Link release that says so. |
+| PERF-3 (H, advisory) | ADVISORY, not enforced yet: every overlay paints its first frame within 100 ms (p95) of its global shortcut, measured from the key press to the first painted frame, on a warm instance. Keeping a surface warm for this must stay inside PERF-1: bounded (e.g. released 60 s after hide), no resident pre-warming that raises idle memory meaningfully. The app reports the last 20 shows as `status.firstFrameMs: {last, p95, samples}` in `app.status` and `--status` (SPEC §7.1); on-demand apps keep their surface 60 s after a hide. `arcade-link conformance` reads `firstFrameMs` from `--status` and reports it as SKIP (advisory) with the numbers; no gate fails on it; it becomes a MUST only in a later Link release that says so. |
 
 ## On-demand profile
 

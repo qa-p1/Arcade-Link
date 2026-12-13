@@ -5,6 +5,54 @@ and versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.4.0] — 2026-12-13
+
+The shared parts of the premium plan. Everything is additive: an app that doesn't move its pin, or doesn't use a
+part, works as before, and every new behaviour degrades to today's when a peer app is missing or Link is off.
+
+### Added
+
+- **Search providers (SPEC §4.5).** An app can offer rows to another app's search (Arcade Find's root search) with
+  a manifest `search` field: `live` answers the new optional methods `search.query` and `search.run`, `snapshot`
+  keeps `<registry>/../search/<arcade-id>.json` (atomic, at most 2000 items and 512 KB). `SearchItem` and
+  `SearchAction` with lenient readers, the 80 ms provider and 120 ms caller budgets, `mergeKey` merging, and
+  `query_app` for callers. Rust `search`, Qt `ArcadeLink::Search`, `Server::searchQuery`/`searchRun`,
+  `Client::searchQuery`/`searchRun`; `spec/vectors/search.json`.
+- **One ranking order and local frecency (SPEC §5.7).** Alias, then title, prefix, word prefix, keyword, contains;
+  within a tier frecency (14-day half-life, local, per profile, never synced), then the provider's score. User
+  aliases. Rust `rank`, Qt `ArcadeLink::Rank`; `spec/vectors/rank.json` pins it for every toolkit.
+- **Instant surfaces (SPEC §7.1).** The warm-surface pattern, the 60 s grace for on-demand apps, the Hyprland
+  single-animation rule (skip the app's own entrance while Hyprland animates), and `status.firstFrameMs {last, p95, samples}` from Rust `perf::FirstFrameStats` and Qt
+  `FirstFrameStats`; `spec/vectors/first-frame.json`. `arcade-link conformance` now reads `firstFrameMs` from
+  `--status` and prints it on the PERF-3 line, which stays advisory (`SKIP`, never a failure).
+- **`shortcut.used` event.** `Server::publish_shortcut_used` (Qt `publishShortcutUsed`) tells `app.event`
+  subscribers that one of the app's own global shortcuts fired; Tools' tour listens for it.
+- **More contrast in the design kit.** `tokens.json` `contrast.more` moves text, secondary text and lines in OKLCH
+  lightness from the standard neutrals; `generate.py` derives the colours, checks them (text and muted 7:1, dark
+  muted 6:1, faint 4.5:1, line-strong 3:1) and emits CSS `data-contrast="more"` with `prefers-contrast: more`, QML
+  `Theme.moreContrast`, Dart `ArcadeColors.light(appId, moreContrast: true)` and Rust
+  `design::palette_with(theme, Contrast::More, app)`. The standard themes are unchanged.
+- **Overlay type tokens** `overlay` (15/20) and `overlay-sub` (14/18) for the 14 px overlay minimum.
+- **Design docs:** `design/RESULT_CARD.md` (the shared result card: drag, Copy, Pin, Send to Shelf, Open in Look,
+  Undo) and `design/SHORTCUTS.md` (the shortcut family and its reasons).
+- **SPEC §8.7, the catalog `install` object** as Arcade Tools reads it, so a new app installs without a Tools
+  release.
+- **`ARCADE_APP.md`:** LINK-4 (a declared `search` field must be well formed; checked by `arcade-link conformance`
+  from `--arcade-manifest`), LINK-5 (SHOULD send `shortcut.used`), UI-7 (overlay text ≥ 14 px), UI-8 (one welcome
+  card and one What's new card per minor), UI-9 (the macOS family for new installs), UI-10 (one animation on
+  Hyprland).
+
+### Changed
+
+- **Tray menu (UI-3, SPEC §8.3):** Restart moves into a **Troubleshooting** submenu with About. A menu with Restart
+  at the top level still passes until Link 2.
+- **macOS shortcut family (SPEC §8.5, `design/shortcuts.json`):** new macOS installs use Option+Command with the same
+  letter; Look takes Option+Command+Y and Box keeps Shift+Command+Space, because Option+Command+Space is Finder's.
+  The SPEC table's Linux rows now match what the apps ship (Look Ctrl+Alt+Shift+Space, Clipboard Ctrl+Alt+V).
+  Existing users keep their shortcuts.
+- **Overlays (STANDARD §7):** opaque on Linux as before; on Windows 11 and macOS an overlay may use the system
+  material. Overlays end in a fallback row instead of "No matches".
+
 ## [1.3.5] — 2026-12-11
 
 ### Added
