@@ -10,6 +10,8 @@ class VendorTests(unittest.TestCase):
             target = Path(root)
             pin = vendor_qt.bundle(target)
             self.assertIn("qt/ArcadeTrayHost.cpp", pin["files"])
+            self.assertIn("qt/ArcadeHotkeys.cpp", pin["files"])
+            self.assertIn("qt/ArcadeSystemSheets.inc", pin["files"])
             self.assertIn("qt/ArcadeInstallPlatform.cpp", pin["files"])
             self.assertIn("qt/install-strings.inc", pin["files"])
             self.assertIn("spec/vectors/shortcuts.json", pin["files"])

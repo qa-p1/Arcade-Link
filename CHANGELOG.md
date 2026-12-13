@@ -32,6 +32,13 @@ part, works as before, and every new behaviour degrades to today's when a peer a
   and `hotkeys::release_from_peer`. The egui `ShortcutRecorder` uses them: `row_checked`/`show_checked` offer
   **Take it from <App>** or **Use anyway** only where that can work, and `take_overwritten` reports what was taken.
   `app.shortcuts.set` with an empty accelerator clears a binding.
+- **Qt: the same recording and conflicts** for the Qt apps (Shelf, Wheel). `ArcadeHotkeys.h`: `Hotkeys::check`
+  (same order, messages and overwrite rules as Rust, with the same bundled system sheets, generated into
+  `ArcadeSystemSheets.inc`), `probe`, `releaseFromPeer`, `unusable`, `bringToFront` and a `Recorder` (a Windows
+  low-level hook while recording; the toolkit's key events elsewhere). The QML `ShortcutRecorder` shows the conflict
+  with an overwrite button (`canOverwrite`, `overwriteLabel`, `overwrite()`) only where it can work, and records
+  Print, Pause, media keys and shifted punctuation by key. The Qt server passes an empty `app.shortcuts.set`
+  accelerator to the app.
 - **`shortcut.used` event.** `Server::publish_shortcut_used` (Qt `publishShortcutUsed`) tells `app.event`
   subscribers that one of the app's own global shortcuts fired; Tools' tour listens for it.
 - **More contrast in the design kit.** `tokens.json` `contrast.more` moves text, secondary text and lines in OKLCH
