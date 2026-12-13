@@ -64,8 +64,9 @@ part, works as before, and every new behaviour degrades to today's when a peer a
 
 - **Shortcut recorder.** egui's names for `=`, `[`, `]` and `` ` `` (`Equals`, `OpenBracket`, `CloseBracket`,
   `Backtick`) were refused, so Ctrl+Alt+[ and similar couldn't be picked; `normalize()` accepts them (Rust, Qt and
-  the Python validator; new vectors), and the recorder reads physical keys, so Shift+/ records as Shift+Slash, not
-  "Questionmark". Shift alone plus a typing or selection key is refused with a reason instead of being registered.
+  the Python validator; new vectors), and the recorder names shifted punctuation by its key, so Shift+/ records as
+  Shift+Slash, not "Questionmark". It keeps the logical key, so a shortcut picked on AZERTY or Dvorak is the one the
+  OS registers. Shift alone plus a typing or selection key is refused with a reason instead of being registered.
 - **Recording in egui and Tauri apps on Windows.** The low-level hook heard nothing while the app's own window was in
   front, because Windows skips a process's own hook when it takes raw keyboard input (winit always does). The
   recording now sets the raw keyboard registrations aside and restores them when it ends.

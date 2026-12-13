@@ -846,8 +846,9 @@ chord or when the app loses the foreground. Windows skips a process's own
 low-level hook while its window is in front if the process takes raw
 keyboard input, as winit (eframe, Tauri) does, so the recording sets the
 process's raw keyboard registrations aside and restores them when it ends.
-Elsewhere it reads the toolkit's
-key events by physical key. One conflict is shown, best first:
+Elsewhere it reads the toolkit's key events by logical key (the key the
+layout produces, as the OS's shortcut APIs see it), with shifted punctuation
+named by its key. One conflict is shown, best first:
 
 1. Another Arcade app's published shortcut: "<App> already uses <chord>.",
    with **Take it from <App>**, which saves it here and asks a running peer to

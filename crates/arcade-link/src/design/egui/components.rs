@@ -205,7 +205,9 @@ impl ShortcutRecorder {
             if self.recording && candidate.is_none() {
                 let event = ui.input(|input| {
                     input.events.iter().find_map(|event| match event {
-                        ::egui::Event::Key { key, physical_key, pressed: true, modifiers, repeat: false } => Some((physical_key.unwrap_or(*key), *modifiers)),
+                        // The logical key, as the OS's shortcut APIs (virtual keys, keysyms) see it on any layout;
+                        // `egui_key_name` turns shifted punctuation (Questionmark) back into its key (Slash).
+                        ::egui::Event::Key { key, pressed: true, modifiers, repeat: false, .. } => Some((*key, *modifiers)),
                         _ => None,
                     })
                 });

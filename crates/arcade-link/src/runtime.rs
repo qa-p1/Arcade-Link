@@ -368,8 +368,22 @@ pub(crate) fn capped_arena_variable() -> Option<&'static str> {
 /// cache in microseconds. Call it after startup and after each hide.
 /// A mapping with any private copy (RELRO after relocation, text
 /// relocations, a debugger's breakpoint) is never touched: discarding it
-/// would undo the change. Linux only; elsewhere it does nothing.
+/// would undo the change. Windows: empties the working set; the pages move to
+/// the standby list and refault from memory, not disk, on next use. macOS:
+/// nothing.
 pub fn trim() {
+    #[cfg(windows)]
+    {
+        #[link(name = "kernel32")]
+        extern "system" {
+            fn GetCurrentProcess() -> *mut std::ffi::c_void;
+            fn K32EmptyWorkingSet(process: *mut std::ffi::c_void) -> i32;
+        }
+        // SAFETY: the pseudo-handle of this process; trimming only drops pages from the working set.
+        unsafe {
+            K32EmptyWorkingSet(GetCurrentProcess());
+        }
+    }
     #[cfg(target_os = "linux")]
     {
         // SAFETY: malloc_trim only releases free memory; madvise(DONTNEED)
