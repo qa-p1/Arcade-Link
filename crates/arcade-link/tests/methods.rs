@@ -118,6 +118,10 @@ impl Handler for App {
         Ok(())
     }
     fn shortcuts_set(&self, id: &str, key: &str) -> Result<ShortcutSetResult, LinkError> {
+        if id == "cleared" {
+            assert_eq!(key, "", "an empty accelerator reaches the app as empty");
+            return Ok(ShortcutSetResult { applied: true, via: ShortcutVia::Native, hint: None });
+        }
         assert_eq!(key, "Ctrl+Shift+P");
         if id == "reserved" {
             return Err(LinkError::denied("reserved"));
@@ -158,6 +162,8 @@ fn new_methods_opt_in_and_keep_old_helpers() {
     assert_eq!(c.shortcuts_set("reserved", "Ctrl+Shift+P").unwrap_err().code, ErrorCode::Denied);
     assert_eq!(c.shortcuts_set("missing", "Ctrl+Shift+P").unwrap_err().code, ErrorCode::Unavailable);
     assert_eq!(c.shortcuts_set("toggle", "Ctrl++").unwrap_err().code, ErrorCode::Denied);
+    // Link 1.4: an empty accelerator clears the binding ("Take it from <App>").
+    assert!(c.shortcuts_set("cleared", "").unwrap().applied);
     assert_eq!(c.restart(Some("invalid")).unwrap_err().code, ErrorCode::Denied);
     let files = c.settings_export().unwrap();
     assert!(c.settings_import(&files).unwrap().imported);

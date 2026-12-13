@@ -62,6 +62,8 @@ part, works as before, and every new behaviour degrades to today's when a peer a
 
 ### Fixed
 
+- **`app.shortcuts.set` with an empty accelerator reaches the app.** The Rust server refused it as
+  `invalid_params`, so "Take it from <App>" could never clear the other app's binding.
 - **Shortcut recorder.** egui's names for `=`, `[`, `]` and `` ` `` (`Equals`, `OpenBracket`, `CloseBracket`,
   `Backtick`) were refused, so Ctrl+Alt+[ and similar couldn't be picked; `normalize()` accepts them (Rust, Qt and
   the Python validator; new vectors), and the recorder names shifted punctuation by its key, so Shift+/ records as

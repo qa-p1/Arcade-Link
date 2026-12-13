@@ -711,7 +711,10 @@ fn optional_call(inner: &Inner, conn: &Conn, id: u64, name: &str, params: &Value
             json!({"done": true})
         }),
         method::APP_SHORTCUTS_SET => {
-            let key = crate::accelerator::normalize(field("accelerator")?).map_err(|_| LinkError::denied("invalid_accelerator"))?;
+            // An empty accelerator clears the binding (Link 1.4, SPEC 8.5: "Take it from <App>").
+            let raw = params.get("accelerator").and_then(Value::as_str).ok_or_else(|| LinkError::denied("invalid_params"))?;
+            let key =
+                if raw.trim().is_empty() { String::new() } else { crate::accelerator::normalize(raw).map_err(|_| LinkError::denied("invalid_accelerator"))? };
             inner.handler.shortcuts_set(field("id")?, &key).map(|r| json!(r))
         }
         method::APP_SETTINGS_EXPORT => inner.handler.settings_export().map(|outputs| json!({"outputs": outputs})),
