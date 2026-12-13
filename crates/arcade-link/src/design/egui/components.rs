@@ -199,7 +199,10 @@ impl ShortcutRecorder {
                 }
                 // The hook thread has no handle on egui: look again shortly.
                 ui.ctx().request_repaint_after(Duration::from_millis(30));
-            } else {
+            }
+            // The toolkit's own key events too: the hook swallows what it records, so this only sees keys the hook
+            // didn't get (no hook on this platform, or Windows skipped it).
+            if self.recording && candidate.is_none() {
                 let event = ui.input(|input| {
                     input.events.iter().find_map(|event| match event {
                         ::egui::Event::Key { key, physical_key, pressed: true, modifiers, repeat: false } => Some((physical_key.unwrap_or(*key), *modifiers)),
