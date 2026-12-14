@@ -12,6 +12,9 @@
 //! - [`server`] / [`client`] / [`oneshot`]: serving and calling actions;
 //! - [`engines`] (feature `engines`): helper programs found or downloaded
 //!   once for every app (Tesseract);
+//! - [`search`] / [`rank`] (Link 1.4): search providers, merging, and the
+//!   shared ranking with local frecency and aliases;
+//! - [`perf`] (Link 1.4): first-frame timing for PERF-3;
 //! - [`presence`]: an app's manifest and server, kept in step with its
 //!   "Connect with other Arcade apps" switch.
 //!
@@ -33,6 +36,7 @@ pub mod engines;
 pub mod error;
 pub mod form;
 pub mod handoff;
+pub mod hotkeys;
 #[cfg(feature = "install")]
 pub mod install;
 pub mod logs;
@@ -40,13 +44,16 @@ pub mod manifest;
 pub mod offers;
 pub mod oneshot;
 pub mod paths;
+pub mod perf;
 pub mod presence;
 pub mod process;
+pub mod rank;
 pub mod receipt;
 pub mod registry;
 #[cfg(feature = "release")]
 pub mod release;
 pub mod runtime;
+pub mod search;
 pub mod server;
 pub mod shortcuts;
 pub mod transport;
@@ -62,5 +69,6 @@ pub use manifest::{ids, Action, Manifest};
 pub use paths::Locations;
 pub use presence::Presence;
 pub use registry::{Registry, SharedRegistry};
+pub use search::{SearchAction, SearchItem, SearchProvider, SearchQuery, SearchRunReply, SearchRunRequest};
 pub use server::{Handler, InvokeContext, Job, JobTicket, Reply, Server, ServerConfig};
 pub use wire::{InvokeRequest, InvokeResult, JobProgress, PeerInfo};

@@ -180,11 +180,40 @@ pub fn accent(app_id: &str) -> &'static Accent {
     ACCENTS.iter().find(|a| a.app_id == app_id).unwrap_or(&ACCENTS[0])
 }
 
+/// The Contrast setting (Link 1.4): `More` darkens (light) or lightens (dark) text, secondary text and lines, derived
+/// in OKLCH from the standard neutrals (`design/tokens.json` `contrast.more`). Surfaces and accents are unchanged.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+pub enum Contrast {
+    #[default]
+    Standard,
+    More,
+}
+
+impl Contrast {
+    /// Reads a Contrast setting (`"standard"` or `"more"`); anything else, or the system asking for more contrast
+    /// when the setting is `"system"`, is honoured as written.
+    pub fn resolve(setting: &str, system_more: bool) -> Contrast {
+        match setting {
+            "more" => Contrast::More,
+            "standard" => Contrast::Standard,
+            _ if system_more => Contrast::More,
+            _ => Contrast::Standard,
+        }
+    }
+}
+
 /// The colours of `theme` with `app_id`'s accent.
 pub fn palette(theme: Theme, app_id: &str) -> Palette {
-    let base = match theme {
-        Theme::Light => tokens::LIGHT,
-        Theme::Dark => tokens::DARK,
+    palette_with(theme, Contrast::Standard, app_id)
+}
+
+/// The colours of `theme` at `contrast` with `app_id`'s accent.
+pub fn palette_with(theme: Theme, contrast: Contrast, app_id: &str) -> Palette {
+    let base = match (theme, contrast) {
+        (Theme::Light, Contrast::Standard) => tokens::LIGHT,
+        (Theme::Dark, Contrast::Standard) => tokens::DARK,
+        (Theme::Light, Contrast::More) => tokens::LIGHT_MORE,
+        (Theme::Dark, Contrast::More) => tokens::DARK_MORE,
     };
     let a = accent(app_id);
     let (accent, accent_text, accent_soft) = match theme {
@@ -369,6 +398,27 @@ mod tests {
             assert!(contrast(a.text_light, a.light) >= 4.5, "{}", a.app_id);
             assert!(contrast(a.text_dark, a.dark) >= 4.5, "{}", a.app_id);
         }
+    }
+
+    #[test]
+    fn more_contrast_raises_text_and_lines_and_keeps_surfaces() {
+        assert_eq!(palette_with(Theme::Light, Contrast::Standard, "arcade.box"), palette(Theme::Light, "arcade.box"));
+        for theme in [Theme::Light, Theme::Dark] {
+            let std = palette(theme, "arcade.find");
+            let more = palette_with(theme, Contrast::More, "arcade.find");
+            assert_eq!((more.bg, more.panel, more.sunken, more.hover, more.accent), (std.bg, std.panel, std.sunken, std.hover, std.accent));
+            for background in [more.bg, more.panel] {
+                assert!(contrast(more.text, background) >= 7.0, "{theme:?}");
+                assert!(contrast(more.muted, background) >= if theme == Theme::Light { 7.0 } else { 6.0 }, "{theme:?}");
+                assert!(contrast(more.faint, background) >= 4.5, "{theme:?}");
+                assert!(contrast(more.line_strong, background) >= 3.0, "{theme:?}");
+            }
+            assert!(contrast(more.muted, more.bg) > contrast(std.muted, std.bg), "{theme:?}");
+        }
+        assert_eq!(Contrast::resolve("system", true), Contrast::More);
+        assert_eq!(Contrast::resolve("standard", true), Contrast::Standard);
+        assert_eq!(Contrast::resolve("more", false), Contrast::More);
+        assert_eq!(Contrast::resolve("system", false), Contrast::Standard);
     }
 
     #[test]

@@ -70,6 +70,16 @@ move to the new tokens; `assets/tokens.json` stays as a generated, backwards-com
 | `shadow` | `0 1px 2px #10141a0d` | none | resting cards |
 | `shadow-pop` | `0 12px 40px #10141a24` | `0 16px 48px #0008` | dialogs, toasts, overlays, menus |
 
+### More contrast (Link 1.4)
+
+A Contrast setting (Standard, More; "System" follows `prefers-contrast: more` where the platform reports it) in
+Appearance. More moves `text`, `muted`, `faint`, `line` and `line-strong` in OKLCH lightness, keeping hue and chroma
+(`tokens.json` `contrast.more`): darker in light, lighter in dark. Surfaces, status and accents stay as they are.
+`generate.py --check` holds More to text and muted 7:1 (dark muted 6:1), faint 4.5:1 and line-strong 3:1 on `bg` and
+`panel`. CSS: `html[data-contrast="more"]` (or the system preference unless `data-contrast` is set); QML
+`Theme.moreContrast`; Dart `ArcadeColors.light(appId, moreContrast: true)`; Rust `design::palette_with(theme,
+Contrast::More, app)`.
+
 ### App accents
 
 Each app sets `accent`, `accent-text` (text on an accent fill), `accent-soft` (tinted background) for both
@@ -112,8 +122,12 @@ Monospace: `ui-monospace, "JetBrains Mono", "Cascadia Mono", Menlo, Consolas, mo
 | `small` | 12 / 18 | 400 | row subtitles, section notes, field labels |
 | `caption` | 11.5 / 16 | 500 | badges, key chips, counts, sidebar meta |
 | `mono` | 12 / 18 | 400 | paths, hashes, code |
+| `launcher` | 18 / 24 | 400 | Find's 56 px launcher field |
+| `overlay` | 15 / 20 | 400 / 500 | overlay row titles (Link 1.4) |
+| `overlay-sub` | 14 / 18 | 400 | overlay row subtitles, overlay body text (Link 1.4) |
 
-Nothing smaller than 11.5 px. Sentence case everywhere (titles, buttons, menu items).
+Nothing smaller than 11.5 px. Overlays use nothing smaller than 14 px for content (ARCADE_APP.md UI-7); `caption`
+stays for key chips and the hint bar. Sentence case everywhere (titles, buttons, menu items).
 
 ## 4. Space, size, shape, motion
 
@@ -329,17 +343,25 @@ segmented control under the page title.
 For transient surfaces: Find launcher, Lens capture toolbar/result panel, Wheel, Box Island, Look preview,
 Shelf panel, Clipboard popup.
 
-- Surface: `panel`, 1 px `line` border, radius `lg` 12, `shadow-pop`; opaque (no translucency/blur, which
-  breaks on some compositors).
+- Surface: `panel`, 1 px `line` border, radius `lg` 12, `shadow-pop`; opaque on Linux (no translucency/blur, which
+  breaks on some compositors). Link 1.4: on Windows 11 and macOS an overlay may use the system material (Mica,
+  vibrancy) where its toolkit supports it, with `panel` as the fallback and under More contrast; Linux stays opaque.
 - Header (optional): 44 px search field or title (`title-sm`) with the app mark at 16 px. A launcher
   (Find) may use the large field: 56 px, 18 px input text.
-- Content rows 40 px (one line) or 52 px (title + subtitle): leading icon/thumbnail, title (`body` 500,
-  14 in a launcher), subtitle (`small` muted), trailing key chip or meta. Selected row = `accent-soft` fill + accent leading bar 2 px; hover = `hover`.
+- Content rows 40 px (one line) or 52 px (title + subtitle): leading icon/thumbnail, title (`overlay` 500),
+  subtitle (`overlay-sub` muted), trailing key chip or meta. Matched words in the title are `text` 600; a
+  description may wrap to two lines. Selected row = `accent-soft` fill + accent leading bar 2 px; hover = `hover`.
 - Footer hint bar (28 px, `caption`, `faint`): key chips for the 2–4 main actions ("↵ Open", "⌘K Actions",
   "Esc Close").
 - Keyboard first: opens with focus in the field, arrows move, Enter acts, Esc closes, Tab cycles; mouse
   works the same.
-- Appear within 100 ms of the shortcut (perf budget in each spec); theme follows the app setting.
+- Appear within 100 ms of the shortcut (PERF-3, SPEC §7.1): a warm hidden surface, shown after its first painted
+  frame; theme and contrast follow the app setting. On Hyprland only one entrance animation plays (SPEC §7.1).
+- When nothing matches, the last row is a fallback (the next best move: search inside files with Find, run a Box
+  tool on the text, search the web), never a bare "No matches". A web fallback is a row the user picks, never
+  automatic, and is hidden for queries that look like paths, tokens or passwords.
+- Results that are things (a capture, a finished job, a picked file) use the result card
+  ([`RESULT_CARD.md`](RESULT_CARD.md)).
 - Canvas-style overlays (Lens selection, Wheel ring, Box screen ruler) keep their shape but take colour,
   type, radius and chip styles from the kit.
 

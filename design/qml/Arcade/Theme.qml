@@ -11,15 +11,17 @@ QtObject {
     property string appId: "arcade.tools"
     readonly property bool dark: mode === "dark" || (mode === "system" && Application.styleHints.colorScheme === Qt.ColorScheme.Dark)
 
+    // Link 1.4: the More contrast setting (tokens.json contrast.more, derived in OKLCH).
+    property bool moreContrast: false
     readonly property color bg: dark ? "#111317" : "#f6f7f9"
     readonly property color panel: dark ? "#16181d" : "#ffffff"
     readonly property color sunken: dark ? "#1b1e24" : "#f1f3f5"
     readonly property color hover: dark ? "#22262d" : "#eceef1"
-    readonly property color line: dark ? "#262a31" : "#e3e6ea"
-    readonly property color lineStrong: dark ? "#323741" : "#d3d7dd"
-    readonly property color text: dark ? "#e6e8ec" : "#16191f"
-    readonly property color muted: dark ? "#9097a2" : "#5f6672"
-    readonly property color faint: dark ? "#656b76" : "#8b929c"
+    readonly property color line: dark ? (moreContrast ? "#3a3e46" : "#262a31") : (moreContrast ? "#c3c5c9" : "#e3e6ea")
+    readonly property color lineStrong: dark ? (moreContrast ? "#656b76" : "#323741") : (moreContrast ? "#85898e" : "#d3d7dd")
+    readonly property color text: dark ? (moreContrast ? "#f3f5f9" : "#e6e8ec") : (moreContrast ? "#06080d" : "#16191f")
+    readonly property color muted: dark ? (moreContrast ? "#a2aab5" : "#9097a2") : (moreContrast ? "#49505b" : "#5f6672")
+    readonly property color faint: dark ? (moreContrast ? "#828894" : "#656b76") : (moreContrast ? "#656c75" : "#8b929c")
     readonly property color scrim: dark ? "#990a0d12" : "#660a0d12"
     readonly property color knob: dark ? "#ffffff" : "#ffffff"
     readonly property color onFill: dark ? "#0b0d10" : "#ffffff"
@@ -98,6 +100,12 @@ QtObject {
     readonly property real launcherSize: 18
     readonly property real launcherLine: 24
     readonly property int launcherWeight: 400
+    readonly property real overlaySize: 15
+    readonly property real overlayLine: 20
+    readonly property int overlayWeight: 400
+    readonly property real overlaySubSize: 14
+    readonly property real overlaySubLine: 18
+    readonly property int overlaySubWeight: 400
 
     readonly property real space2: 2
     readonly property real space4: 4

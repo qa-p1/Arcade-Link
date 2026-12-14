@@ -34,6 +34,26 @@ pub struct EventInfo {
     pub gives: Option<String>,
 }
 
+impl EventInfo {
+    /// Link 1.4: `{"id":"shortcut.used","title":"<App name> shortcut pressed"}`, for apps that send
+    /// [`events::SHORTCUT_USED`] when their own global shortcut fires.
+    pub fn shortcut_used(app_name: &str) -> EventInfo {
+        EventInfo { id: events::SHORTCUT_USED.into(), title: format!("{app_name} shortcut pressed"), gives: None }
+    }
+}
+
+/// Suite-wide `app.event` ids (SPEC §4.3).
+pub mod events {
+    /// Link 1.4: one of the app's own global shortcuts fired; `data.text` is the shortcut's id. Tools' first-run
+    /// tour listens for it to confirm each shortcut.
+    pub const SHORTCUT_USED: &str = "shortcut.used";
+}
+
+fn lenient_search<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Option<crate::search::SearchProvider>, D::Error> {
+    let v = serde_json::Value::deserialize(d)?;
+    Ok(crate::search::SearchProvider::parse(&v))
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum MenuKind {
@@ -66,6 +86,9 @@ pub struct ManifestAdditions {
     pub docs: Option<Docs>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub install: Option<crate::receipt::InstallMethod>,
+    /// Link 1.4: this app is a search provider (SPEC §4.5). Readers treat a malformed value as absent.
+    #[serde(default, deserialize_with = "lenient_search", skip_serializing_if = "Option::is_none")]
+    pub search: Option<crate::search::SearchProvider>,
     /// Serialized inside settings.trayHost, not at the root.
     #[serde(skip)]
     pub tray_host: Option<TrayHostSettings>,

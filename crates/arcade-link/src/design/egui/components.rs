@@ -66,12 +66,21 @@ pub struct NavItem<'a> {
 }
 
 /// State of the shared shortcut recorder. The app supplies a conflict lookup
-/// covering Link's registry and its desktop's registered bindings.
+/// covering Link's registry and its desktop's registered bindings
+/// ([`crate::hotkeys::check`] does both for native hotkeys).
+///
+/// On Windows a recording uses [`crate::hotkeys::record`], so Win combinations,
+/// Print Screen and chords another program holds can be picked; elsewhere it
+/// reads egui key events by physical key.
 #[derive(Default)]
 pub struct ShortcutRecorder {
     pub recording: bool,
-    pending: Option<(String, String)>,
+    pending: Option<(String, crate::hotkeys::Conflict)>,
     error: Option<String>,
+    native: Option<crate::hotkeys::Recording>,
+    native_failed: bool,
+    held: String,
+    taken: Option<crate::hotkeys::Conflict>,
 }
 
 /// What a shortcut row shows: its label, description and default binding.
@@ -88,6 +97,20 @@ impl ShortcutRecorder {
     /// from the default) "Reset" beside the label, all 28 px high; conflicts and
     /// errors appear under the row. Returns true when `value` changed.
     pub fn row(&mut self, ui: &mut Ui, kit: &Kit, spec: &ShortcutSpec<'_>, value: &mut String, conflict: impl Fn(&str) -> Option<String>) -> bool {
+        self.row_checked(ui, kit, spec, value, |a| conflict(a).map(crate::hotkeys::Conflict::other))
+    }
+
+    /// [`Self::row`] with structured conflicts: an Arcade peer's chord offers "Take it from <App>",
+    /// a system shortcut the OS doesn't hold offers "Use anyway", and a chord the OS refuses offers
+    /// only "Choose another". After a change, [`Self::take_overwritten`] says what was taken.
+    pub fn row_checked(
+        &mut self,
+        ui: &mut Ui,
+        kit: &Kit,
+        spec: &ShortcutSpec<'_>,
+        value: &mut String,
+        conflict: impl Fn(&str) -> Option<crate::hotkeys::Conflict>,
+    ) -> bool {
         let candidate = kit.row(ui, spec.title, spec.description, |ui| self.controls(ui, kit, value, spec.default, spec.allow_clear)).inner;
         let mut changed = self.resolve(candidate, value, conflict);
         if self.pending.is_some() || self.error.is_some() {
@@ -99,46 +122,113 @@ impl ShortcutRecorder {
 
     /// The recorder on its own, with any feedback below it.
     pub fn show(&mut self, ui: &mut Ui, kit: &Kit, value: &mut String, default: &str, allow_clear: bool, conflict: impl Fn(&str) -> Option<String>) -> bool {
+        self.show_checked(ui, kit, value, default, allow_clear, |a| conflict(a).map(crate::hotkeys::Conflict::other))
+    }
+
+    pub fn show_checked(
+        &mut self,
+        ui: &mut Ui,
+        kit: &Kit,
+        value: &mut String,
+        default: &str,
+        allow_clear: bool,
+        conflict: impl Fn(&str) -> Option<crate::hotkeys::Conflict>,
+    ) -> bool {
         let candidate = ui.horizontal(|ui| self.controls(ui, kit, value, default, allow_clear)).inner;
         let changed = self.resolve(candidate, value, conflict);
         changed | self.feedback(ui, kit, value)
+    }
+
+    /// The conflict the user chose to overwrite in the last change, once. For an Arcade peer the
+    /// app then calls [`crate::hotkeys::release_from_peer`] off the UI thread.
+    pub fn take_overwritten(&mut self) -> Option<crate::hotkeys::Conflict> {
+        self.taken.take()
+    }
+
+    /// Starts recording now: the hook must be in place before the user's next key, and egui may not draw another frame
+    /// until that key arrives.
+    fn begin(&mut self, ctx: &::egui::Context) {
+        self.recording = true;
+        self.native_failed = false;
+        self.held.clear();
+        if self.native.is_none() {
+            self.native = crate::hotkeys::record();
+            self.native_failed = self.native.is_none() && cfg!(windows);
+        }
+        ctx.request_repaint();
+    }
+
+    fn stop(&mut self) {
+        self.recording = false;
+        self.native = None;
+        self.held.clear();
     }
 
     fn controls(&mut self, ui: &mut Ui, kit: &Kit, value: &str, default: &str, allow_clear: bool) -> Option<String> {
         let mut candidate = None;
         ui.spacing_mut().item_spacing.x = 6.0;
         if self.recording {
-            let r = kit.button_state(ui, "Press keys…", ButtonKind::Primary, true, false, true);
+            if self.native.is_none() && !self.native_failed {
+                self.native = crate::hotkeys::record();
+                self.native_failed = self.native.is_none() && cfg!(windows);
+            }
+            let label = if self.held.is_empty() {
+                "Press keys…".to_string()
+            } else {
+                let shown = crate::accelerator::display(&format!("{}+A", self.held), crate::hotkeys::platform())
+                    .map(|d| d.trim_end_matches('A').trim_end_matches('+').to_string())
+                    .unwrap_or_else(|_| self.held.clone());
+                format!("{shown}+…")
+            };
+            let r = kit.button_state(ui, &label, ButtonKind::Primary, true, false, true);
             r.request_focus();
-            let event = ui.input(|input| {
-                input.events.iter().find_map(|event| match event {
-                    ::egui::Event::Key { key, pressed: true, modifiers, repeat: false, .. } => Some((*key, *modifiers)),
-                    _ => None,
-                })
-            });
-            if let Some((key, modifiers)) = event {
-                if key == Key::Escape {
-                    self.recording = false;
-                } else if key == Key::Backspace && allow_clear {
-                    candidate = Some(String::new());
-                } else {
-                    match recorded_accelerator(key, modifiers) {
-                        Ok(value) => candidate = Some(value),
-                        Err(message) => self.error = Some(message.into()),
+            if self.native.is_some() {
+                let events: Vec<_> = std::iter::from_fn(|| self.native.as_ref().and_then(|n| n.try_next())).collect();
+                for event in events {
+                    match event {
+                        crate::hotkeys::RecordEvent::Held(m) => self.held = m,
+                        crate::hotkeys::RecordEvent::Chord(c) => candidate = Some(c),
+                        crate::hotkeys::RecordEvent::Invalid(why) => {
+                            self.error = Some(why);
+                            self.held.clear();
+                        }
+                        crate::hotkeys::RecordEvent::Cancel => self.stop(),
+                        crate::hotkeys::RecordEvent::Clear if allow_clear => candidate = Some(String::new()),
+                        crate::hotkeys::RecordEvent::Clear => {}
+                    }
+                }
+                // The hook thread has no handle on egui: look again shortly.
+                ui.ctx().request_repaint_after(Duration::from_millis(30));
+            }
+            // The toolkit's own key events too: the hook swallows what it records, so this only sees keys the hook
+            // didn't get (no hook on this platform, or Windows skipped it).
+            if self.recording && candidate.is_none() {
+                let event = ui.input(|input| {
+                    input.events.iter().find_map(|event| match event {
+                        // The logical key, as the OS's shortcut APIs (virtual keys, keysyms) see it on any layout;
+                        // `egui_key_name` turns shifted punctuation (Questionmark) back into its key (Slash).
+                        ::egui::Event::Key { key, pressed: true, modifiers, repeat: false, .. } => Some((*key, *modifiers)),
+                        _ => None,
+                    })
+                });
+                if let Some((key, modifiers)) = event {
+                    if key == Key::Escape && modifiers.is_none() {
+                        self.stop();
+                    } else if matches!(key, Key::Backspace | Key::Delete) && modifiers.is_none() && allow_clear {
+                        candidate = Some(String::new());
+                    } else {
+                        match recorded_accelerator(key, modifiers) {
+                            Ok(value) => candidate = Some(value),
+                            Err(message) => self.error = Some(message.into()),
+                        }
                     }
                 }
             }
-            if kit.button_state(ui, "Cancel", ButtonKind::Ghost, true, false, true).clicked() {
-                self.recording = false;
+            if self.recording && kit.button_state(ui, "Cancel", ButtonKind::Ghost, true, false, true).clicked() {
+                self.stop();
             }
         } else {
-            let platform = if cfg!(target_os = "macos") {
-                crate::accelerator::Platform::Macos
-            } else if cfg!(windows) {
-                crate::accelerator::Platform::Windows
-            } else {
-                crate::accelerator::Platform::Linux
-            };
+            let platform = crate::hotkeys::platform();
             if value.is_empty() {
                 ui.label(RichText::new("None").font(super::font(text::SMALL)).color(colour(kit.palette.muted)));
             } else {
@@ -151,9 +241,9 @@ impl ShortcutRecorder {
                 ui.spacing_mut().item_spacing.x = 6.0;
             }
             if kit.button_state(ui, "Change…", ButtonKind::Default, true, false, true).clicked() {
-                self.recording = true;
                 self.pending = None;
                 self.error = None;
+                self.begin(ui.ctx());
             }
             if value != default && kit.button_state(ui, "Reset", ButtonKind::Ghost, true, false, true).on_hover_text("Reset to default").clicked() {
                 candidate = Some(default.to_string());
@@ -162,34 +252,41 @@ impl ShortcutRecorder {
         candidate
     }
 
-    fn resolve(&mut self, candidate: Option<String>, value: &mut String, conflict: impl Fn(&str) -> Option<String>) -> bool {
+    fn resolve(&mut self, candidate: Option<String>, value: &mut String, conflict: impl Fn(&str) -> Option<crate::hotkeys::Conflict>) -> bool {
         let Some(candidate) = candidate else { return false };
         self.error = None;
-        self.recording = false;
-        if let Some(owner) = (!candidate.is_empty()).then(|| conflict(&candidate)).flatten() {
-            self.pending = Some((candidate, owner));
-            false
-        } else {
+        self.stop();
+        if candidate.is_empty() || *value == candidate {
             self.pending = None;
             let changed = *value != candidate;
             *value = candidate;
-            changed
+            return changed;
+        }
+        if let Some(found) = conflict(&candidate) {
+            self.pending = Some((candidate, found));
+            false
+        } else {
+            self.pending = None;
+            *value = candidate;
+            true
         }
     }
 
     fn feedback(&mut self, ui: &mut Ui, kit: &Kit, value: &mut String) -> bool {
         let mut changed = false;
-        if let Some((candidate, owner)) = self.pending.clone() {
-            kit.notice_action(ui, &format!("Used by {owner}"), Tone::Warn, |ui| {
+        if let Some((candidate, found)) = self.pending.clone() {
+            let tone = if found.can_overwrite() { Tone::Warn } else { Tone::Danger };
+            kit.notice_action(ui, &found.message, tone, |ui| {
                 ui.spacing_mut().item_spacing.x = 6.0;
-                if kit.button_state(ui, "Use anyway", ButtonKind::Default, true, false, true).clicked() {
+                if found.can_overwrite() && kit.button_state(ui, &found.overwrite_label(), ButtonKind::Default, true, false, true).clicked() {
                     changed = *value != candidate;
-                    *value = candidate;
+                    *value = candidate.clone();
                     self.pending = None;
+                    self.taken = Some(found.clone());
                 }
                 if kit.button_state(ui, "Choose another", ButtonKind::Ghost, true, false, true).clicked() {
                     self.pending = None;
-                    self.recording = true;
+                    self.begin(ui.ctx());
                 }
             });
         }
@@ -200,18 +297,28 @@ impl ShortcutRecorder {
     }
 }
 
-fn recorded_accelerator(key: Key, modifiers: ::egui::Modifiers) -> Result<String, &'static str> {
-    let name = match key {
+/// The canonical name of an egui key, physical where egui knows it. Shifted
+/// symbols from a layout without physical keys map back to their base key.
+fn egui_key_name(key: Key) -> &'static str {
+    match key {
         Key::ArrowDown => "Down",
         Key::ArrowUp => "Up",
         Key::ArrowLeft => "Left",
         Key::ArrowRight => "Right",
+        Key::Equals | Key::Plus => "Equal",
+        Key::OpenBracket | Key::OpenCurlyBracket => "BracketLeft",
+        Key::CloseBracket | Key::CloseCurlyBracket => "BracketRight",
+        Key::Backtick => "Backquote",
+        Key::Questionmark => "Slash",
+        Key::Colon => "Semicolon",
+        Key::Pipe => "Backslash",
+        Key::Exclamationmark => "1",
         _ => key.name(),
-    };
-    let function_key = name.strip_prefix('F').and_then(|value| value.parse::<u8>().ok()).is_some_and(|number| (1..=24).contains(&number));
-    if !function_key && !modifiers.ctrl && !modifiers.alt && !modifiers.shift && !modifiers.mac_cmd && !modifiers.command {
-        return Err("Include Ctrl, Alt, Shift or Super, or use a function key.");
     }
+}
+
+fn recorded_accelerator(key: Key, modifiers: ::egui::Modifiers) -> Result<String, &'static str> {
+    let name = egui_key_name(key);
     let mut parts = Vec::new();
     if modifiers.ctrl {
         parts.push("Ctrl");
@@ -226,7 +333,11 @@ fn recorded_accelerator(key: Key, modifiers: ::egui::Modifiers) -> Result<String
         parts.push("Super");
     }
     parts.push(name);
-    crate::accelerator::normalize(&parts.join("+")).map_err(|_| "Couldn't use that shortcut. Choose another combination.")
+    let chord = crate::accelerator::normalize(&parts.join("+")).map_err(|_| "Couldn't use that shortcut. Choose another combination.")?;
+    match crate::hotkeys::unusable(&chord) {
+        Some(why) => Err(why),
+        None => Ok(chord),
+    }
 }
 
 /// Per-frame resolved tokens. The same API serves Find and Lens.
@@ -1870,7 +1981,71 @@ mod tests {
         assert!(recorded_accelerator(Key::F, Modifiers::NONE).is_err());
         assert_eq!(recorded_accelerator(Key::F8, Modifiers::NONE).unwrap(), "F8");
         assert_eq!(recorded_accelerator(Key::F, Modifiers { ctrl: true, alt: true, ..Modifiers::NONE }).unwrap(), "Ctrl+Alt+F");
-        assert_eq!(recorded_accelerator(Key::ArrowDown, Modifiers { shift: true, ..Modifiers::NONE }).unwrap(), "Shift+Down");
+        assert_eq!(recorded_accelerator(Key::ArrowDown, Modifiers { ctrl: true, shift: true, ..Modifiers::NONE }).unwrap(), "Ctrl+Shift+Down");
+        // Shift alone would take a typing or selection key away from every app.
+        assert!(recorded_accelerator(Key::ArrowDown, Modifiers { shift: true, ..Modifiers::NONE }).is_err());
+        assert_eq!(recorded_accelerator(Key::F8, Modifiers { shift: true, ..Modifiers::NONE }).unwrap(), "Shift+F8");
+    }
+
+    #[test]
+    fn recorder_names_every_punctuation_key_canonically() {
+        let ctrl_alt = Modifiers { ctrl: true, alt: true, ..Modifiers::NONE };
+        for (key, expected) in [
+            (Key::Equals, "Ctrl+Alt+Equal"),
+            (Key::Plus, "Ctrl+Alt+Equal"),
+            (Key::OpenBracket, "Ctrl+Alt+BracketLeft"),
+            (Key::CloseBracket, "Ctrl+Alt+BracketRight"),
+            (Key::Backtick, "Ctrl+Alt+Backquote"),
+            (Key::Minus, "Ctrl+Alt+Minus"),
+            (Key::Slash, "Ctrl+Alt+Slash"),
+            (Key::Backslash, "Ctrl+Alt+Backslash"),
+            (Key::Semicolon, "Ctrl+Alt+Semicolon"),
+            (Key::Quote, "Ctrl+Alt+Quote"),
+            (Key::Comma, "Ctrl+Alt+Comma"),
+            (Key::Period, "Ctrl+Alt+Period"),
+            (Key::Num1, "Ctrl+Alt+1"),
+            (Key::Space, "Ctrl+Alt+Space"),
+        ] {
+            assert_eq!(recorded_accelerator(key, ctrl_alt).as_deref(), Ok(expected), "{key:?}");
+        }
+        let ctrl_shift = Modifiers { ctrl: true, shift: true, ..Modifiers::NONE };
+        assert_eq!(recorded_accelerator(Key::Questionmark, ctrl_shift).as_deref(), Ok("Ctrl+Shift+Slash"));
+        assert_eq!(recorded_accelerator(Key::Exclamationmark, ctrl_shift).as_deref(), Ok("Ctrl+Shift+1"));
+    }
+
+    #[test]
+    fn recorder_offers_overwrite_only_where_it_can_work() {
+        use crate::hotkeys::{Conflict, ConflictKind};
+        let ctx = Context::default();
+        super::super::install_inter(&ctx);
+        let kit = Kit::for_theme(Theme::Light, "arcade.lens");
+        let mut recorder = ShortcutRecorder::default();
+        let mut value = "Ctrl+Alt+Shift+L".to_string();
+        let peer = Conflict {
+            kind: ConflictKind::Arcade { app_id: "arcade.find".into(), app_name: "Arcade Find".into(), shortcut_id: "main".into() },
+            message: "Arcade Find already uses Ctrl+Alt+F.".into(),
+        };
+        assert!(!recorder.resolve(Some("Ctrl+Alt+F".into()), &mut value, |_| Some(peer.clone())));
+        assert_eq!(value, "Ctrl+Alt+Shift+L", "a conflict never applies by itself");
+        assert_eq!(recorder.pending.as_ref().map(|(c, _)| c.as_str()), Some("Ctrl+Alt+F"));
+        // The overwrite button takes it and remembers whom from.
+        let mut changed = false;
+        for _ in 0..2 {
+            let _ = ctx.run(RawInput::default(), |ctx| {
+                ::egui::CentralPanel::default().show(ctx, |ui| changed |= recorder.feedback(ui, &kit, &mut value));
+            });
+        }
+        assert!(!changed, "nothing changes without a click");
+        recorder.pending = None;
+        recorder.taken = Some(peer.clone());
+        assert_eq!(recorder.take_overwritten(), Some(peer));
+        assert_eq!(recorder.take_overwritten(), None);
+        // A chord the OS refuses has no overwrite.
+        let held = Conflict { kind: ConflictKind::Held, message: "Another program already uses Ctrl+Alt+K.".into() };
+        assert!(!held.can_overwrite());
+        // Re-picking the current value or clearing is never a conflict.
+        assert!(!recorder.resolve(Some("Ctrl+Alt+Shift+L".into()), &mut value, |_| Some(Conflict::other("x"))));
+        assert!(recorder.pending.is_none());
     }
 
     #[test]

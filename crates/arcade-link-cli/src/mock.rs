@@ -15,6 +15,11 @@
 //! With `"oneshot": true` the manifest advertises `launch.invoke`, so
 //! headless actions of a stopped mock run as one-shot processes.
 //!
+//! A `searchItems` array makes the mock a live search provider (Link 1.4):
+//! `search.query` ranks those items with `arcade_link::rank` and `search.run`
+//! answers `{done:true}` for a known item and action, else `not_found`
+//! (`mockMethods["search.run"]` overrides it like any other method).
+//!
 //! Without `result`, the inputs are echoed back as outputs. `crashAfterMs`
 //! exits the whole process mid-job. Every invocation is appended to
 //! `$ARCADE_MOCK_LOG` (one JSON line each) when that variable is set.
@@ -35,6 +40,7 @@ struct Mock {
     locations: Locations,
     script: Value,
     methods: Vec<String>,
+    search_items: Vec<arcade_link::SearchItem>,
 }
 
 impl Mock {
@@ -114,6 +120,23 @@ impl Handler for Mock {
             manifest::write_document(&self.locations, &doc)?;
         }
         Ok(result)
+    }
+    fn search_query(&self, query: &arcade_link::SearchQuery) -> Result<Vec<arcade_link::SearchItem>, LinkError> {
+        if let Some(r) = self.scripted("search.query")? {
+            return Ok(arcade_link::search::parse_items(&r["items"]));
+        }
+        let order = arcade_link::rank::order_items(&query.query, &self.search_items, |_| Vec::new(), |_| 0.0);
+        Ok(order.into_iter().take(query.effective_limit()).map(|i| self.search_items[i].clone()).collect())
+    }
+    fn search_run(&self, request: &arcade_link::SearchRunRequest) -> Result<arcade_link::SearchRunReply, LinkError> {
+        if let Some(r) = self.scripted("search.run")? {
+            return Ok(arcade_link::SearchRunReply::from_value(&r));
+        }
+        let item = self.search_items.iter().find(|i| i.id == request.item).ok_or_else(|| LinkError::not_found(format!("no item {}", request.item)))?;
+        if !item.actions.iter().any(|a| a.id == request.action) {
+            return Err(LinkError::not_found(format!("no action {} on {}", request.action, request.item)));
+        }
+        Ok(arcade_link::SearchRunReply::Done)
     }
     fn settings_export(&self) -> Result<Vec<arcade_link::Content>, LinkError> {
         if let Some(result) = self.scripted("app.settings.export")? {
@@ -264,8 +287,16 @@ pub fn run(loc: &Locations, args: &[String]) -> Result<(), String> {
         .transpose()
         .map_err(|e| e.to_string())?
         .unwrap_or_else(|| arcade_link::wire::method::OPTIONAL.iter().map(|s| (*s).into()).collect());
-    let handler =
-        Arc::new(Mock { actions, busy, document: Mutex::new(document.clone()), locations: loc.clone(), script: fixture["mockMethods"].clone(), methods });
+    let search_items = arcade_link::search::parse_items(&fixture["searchItems"]);
+    let handler = Arc::new(Mock {
+        actions,
+        busy,
+        document: Mutex::new(document.clone()),
+        locations: loc.clone(),
+        script: fixture["mockMethods"].clone(),
+        methods,
+        search_items,
+    });
     if super::flag(args, arcade_link::oneshot::FLAG) {
         // One-shot: no manifest, no listener; one request on stdin.
         std::process::exit(arcade_link::oneshot::serve(&*handler));

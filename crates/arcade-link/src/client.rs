@@ -208,6 +208,33 @@ impl Client {
         self.typed(method::APP_SETTINGS_IMPORT, json!({"inputs": inputs}))
     }
 
+    /// Link 1.4: a live provider's rows for `query`, waiting at most `budget` (callers use
+    /// [`crate::search::CALLER_BUDGET`] and never wait to paint). Malformed rows are dropped and at most the
+    /// query's limit kept. A late answer is skipped by the next call on this connection.
+    pub fn search_query(&mut self, query: &crate::search::SearchQuery, budget: Duration) -> Result<Vec<crate::search::SearchItem>, LinkError> {
+        let limit = query.effective_limit();
+        let mut params = json!({"query": query.query, "context": {"source": query.context.source}});
+        if let Some(l) = query.limit {
+            params["limit"] = json!(l);
+        }
+        let _ = self.io.recv_timeout(&self.stream, Some(budget.max(Duration::from_millis(1))));
+        let r = self.call(method::SEARCH_QUERY, params);
+        let _ = self.io.recv_timeout(&self.stream, Some(CALL_TIMEOUT));
+        let items = crate::search::parse_items(r?.get("items").unwrap_or(&Value::Null));
+        Ok(items.into_iter().take(limit).collect())
+    }
+
+    /// Link 1.4: runs a picked row's action. Pass the item as received (`item`) when you have it; the provider
+    /// reads only its id and looks it up again.
+    pub fn search_run(
+        &mut self,
+        request: &crate::search::SearchRunRequest,
+        item: Option<&crate::search::SearchItem>,
+    ) -> Result<crate::search::SearchRunReply, LinkError> {
+        let r = self.call(method::SEARCH_RUN, request.to_params(item))?;
+        Ok(crate::search::SearchRunReply::from_value(&r))
+    }
+
     pub fn status(&mut self) -> Result<Value, LinkError> {
         self.call(method::APP_STATUS, json!({}))
     }

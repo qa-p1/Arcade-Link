@@ -56,6 +56,17 @@ pub trait Handler: Send + Sync + 'static {
     fn settings_import(&self, _inputs: &[crate::Content]) -> Result<crate::app::ImportResult, LinkError> {
         Err(LinkError::unsupported_method(method::APP_SETTINGS_IMPORT))
     }
+    /// Link 1.4, a live search provider (SPEC §4.5): this app's rows for `query`, best first, within
+    /// [`crate::search::PROVIDER_BUDGET`]. Advertise `search.query` in [`Handler::methods`] and declare
+    /// `search` in the manifest. The server drops invalid items and keeps at most the query's limit.
+    fn search_query(&self, _query: &crate::search::SearchQuery) -> Result<Vec<crate::search::SearchItem>, LinkError> {
+        Err(LinkError::unsupported_method(method::SEARCH_QUERY))
+    }
+    /// Link 1.4: runs `request.action` on the item `request.item` (an id). Look the item up again and apply the
+    /// same checks as the app's own UI; an unknown item or action is [`LinkError::not_found`].
+    fn search_run(&self, _request: &crate::search::SearchRunRequest) -> Result<crate::search::SearchRunReply, LinkError> {
+        Err(LinkError::unsupported_method(method::SEARCH_RUN))
+    }
     /// The live action list (same shape as the manifest's `actions`).
     fn describe(&self) -> Vec<Action>;
 
@@ -473,6 +484,13 @@ impl Server {
         }
     }
 
+    /// Link 1.4: tells `app.event` subscribers that one of this app's own global shortcuts fired
+    /// (`event: "shortcut.used"`, `data.text`: the shortcut's id from the manifest's `shortcuts`). List
+    /// [`crate::manifest::EventInfo::shortcut_used`] in the manifest's `events`.
+    pub fn publish_shortcut_used(&self, shortcut_id: &str) {
+        self.publish_event(crate::manifest::events::SHORTCUT_USED, json!({ "text": shortcut_id }));
+    }
+
     pub fn notify_menu_changed(&self) {
         let m = Message::notification(method::APP_CHANGED, json!({"app": self.inner.config.app.id, "menu": true}));
         for c in self.subscribers(method::APP_CHANGED) {
@@ -693,10 +711,22 @@ fn optional_call(inner: &Inner, conn: &Conn, id: u64, name: &str, params: &Value
             json!({"done": true})
         }),
         method::APP_SHORTCUTS_SET => {
-            let key = crate::accelerator::normalize(field("accelerator")?).map_err(|_| LinkError::denied("invalid_accelerator"))?;
+            // An empty accelerator clears the binding (Link 1.4, SPEC 8.5: "Take it from <App>").
+            let raw = params.get("accelerator").and_then(Value::as_str).ok_or_else(|| LinkError::denied("invalid_params"))?;
+            let key =
+                if raw.trim().is_empty() { String::new() } else { crate::accelerator::normalize(raw).map_err(|_| LinkError::denied("invalid_accelerator"))? };
             inner.handler.shortcuts_set(field("id")?, &key).map(|r| json!(r))
         }
         method::APP_SETTINGS_EXPORT => inner.handler.settings_export().map(|outputs| json!({"outputs": outputs})),
+        method::SEARCH_QUERY => {
+            let query = search_query_params(params)?;
+            let limit = query.effective_limit();
+            inner.handler.search_query(&query).map(|items| json!({"items": crate::search::clamp_answer(items, limit)}))
+        }
+        method::SEARCH_RUN => {
+            let request = crate::search::SearchRunRequest::from_params(params).ok_or_else(|| LinkError::denied("invalid_params"))?;
+            inner.handler.search_run(&request).map(|r| r.to_value())
+        }
         method::APP_SETTINGS_IMPORT => {
             let inputs: Vec<crate::Content> =
                 serde_json::from_value(params.get("inputs").cloned().unwrap_or(Value::Null)).map_err(|_| LinkError::denied("invalid_inputs"))?;
@@ -707,6 +737,18 @@ fn optional_call(inner: &Inner, conn: &Conn, id: u64, name: &str, params: &Value
         }
         _ => Err(LinkError::unsupported_method(name)),
     }
+}
+
+/// `search.query` parameters: `query` must be a string (empty is allowed: a provider may answer with recent rows).
+fn search_query_params(params: &Value) -> Result<crate::search::SearchQuery, LinkError> {
+    let invalid = || LinkError::denied("invalid_params");
+    let query = params.get("query").and_then(Value::as_str).ok_or_else(invalid)?;
+    let limit = match params.get("limit") {
+        None | Some(Value::Null) => None,
+        Some(v) => Some(v.as_u64().ok_or_else(invalid)?.min(u32::MAX as u64) as u32),
+    };
+    let source = params.get("context").and_then(|c| c.get("source")).and_then(Value::as_str).unwrap_or_default();
+    Ok(crate::search::SearchQuery { query: query.into(), limit, context: crate::search::SearchContext { source: source.into() } })
 }
 
 fn handshake(inner: &Inner, conn: &Conn, reader: &mut LineReader<ArcRead>) -> Option<PeerInfo> {

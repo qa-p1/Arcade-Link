@@ -43,6 +43,48 @@ pub(crate) const DARK: Base = Base {
     danger: 0xF07A7A,
     danger_soft: 0x2F1C1E,
 };
+/// Light with More contrast (Link 1.4).
+pub(crate) const LIGHT_MORE: Base = Base {
+    bg: 0xF6F7F9,
+    panel: 0xFFFFFF,
+    sunken: 0xF1F3F5,
+    hover: 0xECEEF1,
+    line: 0xC3C5C9,
+    line_strong: 0x85898E,
+    text: 0x06080D,
+    muted: 0x49505B,
+    faint: 0x656C75,
+    knob: 0xFFFFFF,
+    on_fill: 0xFFFFFF,
+    scrim: 0x0A0D1266,
+    ok: 0x168A4C,
+    ok_soft: 0xE5F4EC,
+    warn: 0xA8700A,
+    warn_soft: 0xFBF1DC,
+    danger: 0xC43D3D,
+    danger_soft: 0xFBE9E9,
+};
+/// Dark with More contrast (Link 1.4).
+pub(crate) const DARK_MORE: Base = Base {
+    bg: 0x111317,
+    panel: 0x16181D,
+    sunken: 0x1B1E24,
+    hover: 0x22262D,
+    line: 0x3A3E46,
+    line_strong: 0x656B76,
+    text: 0xF3F5F9,
+    muted: 0xA2AAB5,
+    faint: 0x828894,
+    knob: 0xFFFFFF,
+    on_fill: 0x0B0D10,
+    scrim: 0x0A0D1299,
+    ok: 0x5FD08F,
+    ok_soft: 0x1B2D23,
+    warn: 0xE8B04B,
+    warn_soft: 0x2D2617,
+    danger: 0xF07A7A,
+    danger_soft: 0x2F1C1E,
+};
 
 pub(crate) const INKS: &[(&str, [Ink; 2])] = &[
     ("arcade.tools", [Ink { ok: 0x167C47, warn: 0x92630D, danger: 0xC13C3C, accent: 0x167B46 }, Ink { ok: 0x5FD08F, warn: 0xE8B04B, danger: 0xF07A7A, accent: 0x5FD08F }]),
@@ -82,6 +124,8 @@ pub mod text {
     pub const CAPTION: TypeStyle = TypeStyle { size: 11.5, line: 16.0, weight: 500, tracking: 0.0 };
     pub const MONO: TypeStyle = TypeStyle { size: 12.0, line: 18.0, weight: 400, tracking: 0.0 };
     pub const LAUNCHER: TypeStyle = TypeStyle { size: 18.0, line: 24.0, weight: 400, tracking: 0.0 };
+    pub const OVERLAY: TypeStyle = TypeStyle { size: 15.0, line: 20.0, weight: 400, tracking: 0.0 };
+    pub const OVERLAY_SUB: TypeStyle = TypeStyle { size: 14.0, line: 18.0, weight: 400, tracking: 0.0 };
 }
 
 /// The spacing scale in px; nothing off-scale.

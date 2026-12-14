@@ -344,6 +344,36 @@ Implement progress, cancellation, deadlines and clear peer-crash errors. Bound
 concurrency and memory. The local token authenticates the same OS user, not a
 genuine Arcade application; do not grant elevated trust based on an app ID.
 
+### Link 1.4: feel parts (premium plan)
+
+All optional and additive; each degrades to today's behaviour when a peer or Link is missing.
+
+- **Instant surfaces (PERF-3, SPEC §7.1).** Create the overlay window at start and keep it hidden; on the shortcut,
+  record `Instant::now()`, show it after its first painted frame and call `FirstFrameStats::record_since`. Put
+  `stats.to_json()` in `app.status` and `--status` as `firstFrameMs`. On-demand apps exit 60 s after a hide
+  (`perf::WARM_GRACE`), not at once. On Hyprland, read `hyprctl -j getoption animations:enabled` on a worker at start
+  and skip the app's own entrance while Hyprland animates (Find's `ui/motion.rs` does this); never edit the user's
+  config.
+- **Search provider (SPEC §4.5).** Declare `search` in the manifest. Live: implement `Handler::search_query` and
+  `search_run` (Qt `Server::searchQuery`/`searchRun`), answer from memory within 80 ms, list both in
+  `Handler::methods`. Snapshot: call `search::write_snapshot` off the UI thread when the items change and
+  `remove_snapshot` when Link is switched off. Return only what the app's own UI shows; give rows a `mergeKey`
+  when another app may list the same thing.
+- **Ranking (SPEC §5.7).** Order every searchable list with `rank::order_items` (Qt `Rank::order`); keep
+  `rank::Frecency` and `rank::Aliases` in the app's data folder, record a pick with `record_now`, and add
+  "Assign alias" to the item's action panel. Frecency never syncs.
+- **Fallback row.** When a search has no match, the last row is the next best move (Find: search inside files;
+  Box: run a tool on the text; a web search row only when picked, hidden for path-, token- or password-like text).
+- **Tray (UI-3).** Open, Open Settings, Troubleshooting ▸ (Restart Arcade <App>, About), separator, Quit.
+- **`shortcut.used`.** Call `Server::publish_shortcut_used(id)` when a global shortcut fires and list
+  `EventInfo::shortcut_used("<App>")` in `events`.
+- **Welcome and What's new (UI-8).** One welcome card on first run; one What's new card per minor version,
+  shown once inside the app (remember the last minor shown in settings).
+- **Shortcuts (UI-9).** New macOS installs take the Option+Command default from `design/SHORTCUTS.md`.
+- **Look and feel.** Overlay text from the `overlay` / `overlay-sub` tokens (≥ 14 px); the Contrast setting
+  (`design::palette_with`, `Theme.moreContrast`, `data-contrast`); results that are things use
+  `design/RESULT_CARD.md`; Windows 11 and macOS overlays may use Mica or vibrancy, Linux stays opaque.
+
 ## 6. Registering a new app with the family
 
 A valid manifest alone does not add a new app to every existing UI or installer.
