@@ -184,11 +184,13 @@ pub fn check(registry: Option<&Registry>, me: &str, accelerator: &str, own: &[&s
 }
 
 /// "Take it": asks a running peer to clear its binding (`app.shortcuts.set` with an empty
-/// accelerator, Link 1.4). `Ok(false)` when the peer isn't running or doesn't support clearing;
-/// the caller then tells the user to change it in that app.
+/// accelerator, Link 1.4). `false` when the peer isn't running or answers with an error; the caller
+/// then tells the user to change it in that app. Any other answer is a release: `applied` and `via`
+/// say how a binding goes live, and a clear binds nothing, so a peer that binds by hand on this
+/// desktop (`manual`, as on Wayland without Hyprland) has still let go.
 pub fn release_from_peer(locations: &Locations, me: &PeerInfo, app_id: &str, shortcut_id: &str) -> bool {
     let Ok(mut client) = crate::Client::connect_with(locations, app_id, me, Duration::from_millis(800)) else { return false };
-    client.shortcuts_set(shortcut_id, "").is_ok_and(|r| r.applied)
+    client.shortcuts_set(shortcut_id, "").is_ok()
 }
 
 /// Brings this process's main visible window to the front and gives it the keyboard, after a global shortcut opened

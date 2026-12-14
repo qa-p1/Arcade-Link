@@ -71,6 +71,9 @@ part, works as before, and every new behaviour degrades to today's when a peer a
 
 - **`app.shortcuts.set` with an empty accelerator reaches the app.** The Rust server refused it as
   `invalid_params`, so "Take it from <App>" could never clear the other app's binding.
+- **"Take it from <App>" off Hyprland.** `release_from_peer` (Rust and Qt) counted a clear as refused unless the
+  peer answered `applied: true`. On Wayland without Hyprland apps answer `via: manual`, so taking a shortcut from
+  Lens, Find or Control said they hadn't let go when they had. Any answer but an error is now a release (SPEC §8.5).
 - **Shortcut recorder.** egui's names for `=`, `[`, `]` and `` ` `` (`Equals`, `OpenBracket`, `CloseBracket`,
   `Backtick`) were refused, so Ctrl+Alt+[ and similar couldn't be picked; `normalize()` accepts them (Rust, Qt and
   the Python validator; new vectors), and the recorder names shifted punctuation by its key, so Shift+/ records as

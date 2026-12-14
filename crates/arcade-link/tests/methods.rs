@@ -118,9 +118,13 @@ impl Handler for App {
         Ok(())
     }
     fn shortcuts_set(&self, id: &str, key: &str) -> Result<ShortcutSetResult, LinkError> {
-        if id == "cleared" {
-            assert_eq!(key, "", "an empty accelerator reaches the app as empty");
-            return Ok(ShortcutSetResult { applied: true, via: ShortcutVia::Native, hint: None });
+        if key.is_empty() {
+            return match id {
+                "cleared" => Ok(ShortcutSetResult { applied: true, via: ShortcutVia::Native, hint: None }),
+                // Wayland without Hyprland: the app binds by hand, yet clearing still lets go.
+                "manual" => Ok(ShortcutSetResult { applied: false, via: ShortcutVia::Manual, hint: Some("bind it yourself".into()) }),
+                _ => Err(LinkError::unavailable("can't clear")),
+            };
         }
         assert_eq!(key, "Ctrl+Shift+P");
         if id == "reserved" {
@@ -164,6 +168,12 @@ fn new_methods_opt_in_and_keep_old_helpers() {
     assert_eq!(c.shortcuts_set("toggle", "Ctrl++").unwrap_err().code, ErrorCode::Denied);
     // Link 1.4: an empty accelerator clears the binding ("Take it from <App>").
     assert!(c.shortcuts_set("cleared", "").unwrap().applied);
+    // "Take it from <App>": any answer but an error is a release, manual included.
+    let me = PeerInfo { id: "arcade.other".into(), version: "1.4.0".into() };
+    assert!(arcade_link::hotkeys::release_from_peer(&loc, &me, "arcade.test", "cleared"));
+    assert!(arcade_link::hotkeys::release_from_peer(&loc, &me, "arcade.test", "manual"));
+    assert!(!arcade_link::hotkeys::release_from_peer(&loc, &me, "arcade.test", "stuck"));
+    assert!(!arcade_link::hotkeys::release_from_peer(&loc, &me, "arcade.missing", "cleared"));
     assert_eq!(c.restart(Some("invalid")).unwrap_err().code, ErrorCode::Denied);
     let files = c.settings_export().unwrap();
     assert!(c.settings_import(&files).unwrap().imported);
