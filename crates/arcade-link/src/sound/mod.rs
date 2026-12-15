@@ -6,7 +6,9 @@
 //! the Qt twin (`qt/ArcadeSound.*`).
 
 mod gate;
+mod os;
 mod prefs;
 
 pub use gate::{events, rules, Env, EventDef, Gate, Level, Rules};
+pub use os::{read_os_gates, windows_event_file, OsGates};
 pub use prefs::{effective, AppOverride, SuitePrefs};

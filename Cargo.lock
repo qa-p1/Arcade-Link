@@ -201,6 +201,7 @@ dependencies = [
  "getrandom 0.4.3",
  "interprocess",
  "libc",
+ "libloading",
  "notify",
  "serde",
  "serde_json",
