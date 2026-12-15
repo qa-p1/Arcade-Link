@@ -312,10 +312,20 @@ fn snd1(root: &Path, r: &mut Report) {
     let spaces: BTreeSet<&str> = events.keys().filter_map(|k| k.split('.').next()).collect();
     let mut files = Vec::new();
     walk(root, &mut files, 0);
+    // A copy of Link inside the app (Qt apps vendor it) is Link's own code: its tests play made-up ids.
+    let vendored: Vec<PathBuf> = files
+        .iter()
+        .filter(|p| name_of(p) == "VENDORED.json")
+        .filter(|p| std::fs::read_to_string(p).is_ok_and(|t| t.to_ascii_lowercase().contains("arcade-link")))
+        .filter_map(|p| p.parent().map(Path::to_path_buf))
+        .collect();
     let mut used = BTreeSet::new();
     let mut unknown = BTreeSet::new();
     let mut bypass = BTreeSet::new();
     for p in &files {
+        if vendored.iter().any(|v| p.starts_with(v)) {
+            continue;
+        }
         let name = name_of(p);
         let ext = p.extension().map(|e| e.to_string_lossy().into_owned()).unwrap_or_default();
         let manifest = matches!(name.as_str(), "Cargo.toml" | "CMakeLists.txt" | "pubspec.yaml");
@@ -323,8 +333,10 @@ fn snd1(root: &Path, r: &mut Report) {
             continue;
         }
         let Ok(text) = std::fs::read_to_string(p) else { continue };
+        // A manifest's comments may name what the app doesn't use ("never Qt Multimedia").
+        let code: String = if manifest { text.lines().map(|l| l.split('#').next().unwrap_or_default()).collect::<Vec<_>>().join("\n") } else { text.clone() };
         for (file, lib) in AUDIO {
-            if (*file == "*" && !manifest || *file == name) && text.contains(lib) {
+            if (*file == "*" && !manifest || *file == name) && code.contains(lib) {
                 bypass.insert(format!("{lib} in {name}"));
             }
         }
@@ -646,6 +658,20 @@ mod tests {
         let _ = std::fs::remove_dir_all(&d);
         let (_, s, detail) = r.0.into_iter().find(|(id, _, _)| id == "SND-1").expect("SND-1 listed");
         (s, detail)
+    }
+
+    #[test]
+    fn snd1_skips_a_vendored_copy_of_link_and_comments() {
+        let (s, detail) = snd1_of(&[
+            ("src/app.cpp", "m_sound->play(QStringLiteral(\"wheel.open\"));"),
+            ("src/link/VENDORED.json", "{\"repository\": \"https://github.com/qa-p1/Arcade-Link\"}"),
+            ("src/link/qt/tests/tst_Sound.cpp", "s.play(\"wheel.boom\");"),
+            ("src/link/qt/CMakeLists.txt", "# No Qt Multimedia here"),
+            ("CMakeLists.txt", "# Sounds use Link, never Qt Multimedia\nadd_subdirectory(src/link/qt)"),
+        ]);
+        assert_eq!(s, Status::Pass, "{detail}");
+        let (s, detail) = snd1_of(&[("CMakeLists.txt", "find_package(Qt6 COMPONENTS Multimedia) # sounds")]);
+        assert_eq!(s, Status::Fail, "{detail}");
     }
 
     #[test]
