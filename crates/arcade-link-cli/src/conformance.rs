@@ -287,7 +287,106 @@ fn static_checks(root: &Path, package: bool, r: &mut Report) -> bool {
     } else {
         r.check("LINK-2", bad.is_empty(), "Arcade Link pinned by a v1 tag", format!("not pinned to a v1 tag: {bad:?}"));
     }
+    snd1(root, r);
     on_demand
+}
+
+/// SND-1: an app plays sounds only through Link's `sound` module and only ids from
+/// `spec/sound-events.json`. A static scan: `play("…")`, `play_variant("…")` and
+/// `playVariant("…")` calls whose id starts with a known event namespace, plus
+/// audio libraries that would bypass Link. An app with neither is a SKIP.
+fn snd1(root: &Path, r: &mut Report) {
+    const SOURCE: &[&str] = &["rs", "cpp", "cc", "cxx", "h", "hpp", "qml", "dart", "js", "mjs", "ts"];
+    const AUDIO: &[(&str, &str)] = &[
+        ("Cargo.toml", "rodio"),
+        ("Cargo.toml", "cpal"),
+        ("Cargo.toml", "kira"),
+        ("CMakeLists.txt", "Multimedia"),
+        ("pubspec.yaml", "audioplayers"),
+        ("pubspec.yaml", "just_audio"),
+        ("pubspec.yaml", "soundpool"),
+        ("*", "QSoundEffect"),
+        ("*", "QMediaPlayer"),
+    ];
+    let events = arcade_link::sound::events();
+    let spaces: BTreeSet<&str> = events.keys().filter_map(|k| k.split('.').next()).collect();
+    let mut files = Vec::new();
+    walk(root, &mut files, 0);
+    let mut used = BTreeSet::new();
+    let mut unknown = BTreeSet::new();
+    let mut bypass = BTreeSet::new();
+    for p in &files {
+        let name = name_of(p);
+        let ext = p.extension().map(|e| e.to_string_lossy().into_owned()).unwrap_or_default();
+        let manifest = matches!(name.as_str(), "Cargo.toml" | "CMakeLists.txt" | "pubspec.yaml");
+        if !manifest && !SOURCE.contains(&ext.as_str()) {
+            continue;
+        }
+        let Ok(text) = std::fs::read_to_string(p) else { continue };
+        for (file, lib) in AUDIO {
+            if (*file == "*" && !manifest || *file == name) && text.contains(lib) {
+                bypass.insert(format!("{lib} in {name}"));
+            }
+        }
+        if manifest {
+            continue;
+        }
+        for id in played_ids(&text) {
+            if !spaces.contains(id.split('.').next().unwrap_or_default()) {
+                continue;
+            }
+            if events.contains_key(&id) {
+                used.insert(id);
+            } else {
+                unknown.insert(id);
+            }
+        }
+    }
+    if used.is_empty() && unknown.is_empty() && bypass.is_empty() {
+        r.add("SND-1", Status::Skip, "no sounds played (optional)");
+        return;
+    }
+    let mut problems = Vec::new();
+    if !unknown.is_empty() {
+        problems.push(format!("event ids not in spec/sound-events.json: {unknown:?}"));
+    }
+    if !bypass.is_empty() {
+        problems.push(format!("audio outside Link's sound module: {bypass:?}"));
+    }
+    r.check("SND-1", problems.is_empty(), format!("{} sound event ids, all from Link's table", used.len()), problems.join("; "));
+}
+
+/// The string ids passed to `play(`, `play_variant(` and `playVariant(` in `text`,
+/// looking through `QStringLiteral(`, `QLatin1String(` and `u"…"` wrappers.
+fn played_ids(text: &str) -> Vec<String> {
+    let mut out = Vec::new();
+    for call in ["play(", "play_variant(", "playVariant("] {
+        let mut rest = text;
+        while let Some(at) = rest.find(call) {
+            let before = rest[..at].chars().next_back();
+            rest = &rest[at + call.len()..];
+            if before.is_some_and(|c| c.is_ascii_alphanumeric() || c == '_') {
+                continue;
+            }
+            let mut arg = rest.trim_start();
+            for wrap in ["QStringLiteral(", "QLatin1String(", "QStringView(", "u8", "u"] {
+                if let Some(t) = arg.strip_prefix(wrap) {
+                    if t.trim_start().starts_with('"') {
+                        arg = t.trim_start();
+                        break;
+                    }
+                }
+            }
+            let Some(body) = arg.strip_prefix('"') else { continue };
+            let Some(end) = body.find('"') else { continue };
+            let id = &body[..end];
+            let plain = id.contains('.') && id.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '.' || c == '_' || c == '-');
+            if plain {
+                out.push(id.to_string());
+            }
+        }
+    }
+    out
 }
 
 /// Steps that run `apt-get`, `curl`, `wget`, `pip install` or `npm ci` without a
@@ -532,6 +631,47 @@ mod tests {
         assert!(static_checks(&d, false, &mut r));
         assert_eq!(id3(&r), Some(Status::Pass));
         let _ = std::fs::remove_dir_all(&d);
+    }
+
+    fn snd1_of(files: &[(&str, &str)]) -> (Status, String) {
+        static N: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+        let d = tempdir(&format!("snd1-{}", N.fetch_add(1, std::sync::atomic::Ordering::Relaxed))).unwrap();
+        for (name, body) in files {
+            let p = d.join(name);
+            std::fs::create_dir_all(p.parent().unwrap()).unwrap();
+            std::fs::write(p, body).unwrap();
+        }
+        let mut r = Report(Vec::new());
+        snd1(&d, &mut r);
+        let _ = std::fs::remove_dir_all(&d);
+        let (_, s, detail) = r.0.into_iter().find(|(id, _, _)| id == "SND-1").expect("SND-1 listed");
+        (s, detail)
+    }
+
+    #[test]
+    fn snd1_flags_unknown_event_id() {
+        let (s, detail) = snd1_of(&[("src/main.rs", "fn f(s: &Sounds) { s.play(\"wheel.boom\"); }")]);
+        assert_eq!(s, Status::Fail);
+        assert!(detail.contains("wheel.boom"), "{detail}");
+    }
+
+    #[test]
+    fn snd1_passes_known_ids_and_skips_apps_without_sound() {
+        let (s, _) = snd1_of(&[("src/main.rs", "s.play(\"wheel.select\"); s.play_variant(\"wheel.hover\", 2);")]);
+        assert_eq!(s, Status::Pass);
+        let (s, _) = snd1_of(&[("src/ui.cpp", "m_sound->play(QStringLiteral(\"look.open\"));")]);
+        assert_eq!(s, Status::Pass);
+        let (s, _) = snd1_of(&[("src/main.rs", "fn main() {}")]);
+        assert_eq!(s, Status::Skip);
+    }
+
+    #[test]
+    fn snd1_flags_audio_outside_link() {
+        let (s, detail) = snd1_of(&[("Cargo.toml", "[dependencies]\nrodio = \"0.19\"\n")]);
+        assert_eq!(s, Status::Fail);
+        assert!(detail.contains("rodio"), "{detail}");
+        let (s, _) = snd1_of(&[("src/a.cpp", "#include <QSoundEffect>\n")]);
+        assert_eq!(s, Status::Fail);
     }
 
     #[test]

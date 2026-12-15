@@ -74,6 +74,9 @@ Create a new app from the template (`template/`, published as `qa-p1/Arcade-temp
 | UI-8 (D) | SHOULD (Link 1.4): first run shows one welcome card (what the app does, its shortcut, one Try it); each minor release shows one What's new card, once, inside the app that changed. Both can be turned off and never block the first frame. |
 | UI-9 (D) | SHOULD (Link 1.4): new installs on macOS use the Option+Command family (SPEC §8.5); an existing shortcut is never changed. |
 | UI-10 (D) | SHOULD (Link 1.4): on Hyprland only one entrance animation plays: an app that animates its own entry skips it while Hyprland animates (`animations:enabled`), or sets a runtime rule for its own surface (SPEC §7.1); never by editing the user's configuration. |
+| SND-1 (S) | MUST (Link 1.5, apps with sound): play sounds only through Link's `sound` module and only event ids from `spec/sound-events.json` (SPEC §8.8); no other audio library plays interface sounds. An app with no sounds passes. |
+| SND-2 (D) | MUST (Link 1.5, apps with sound): Settings shows Sounds, Volume and Frequent sounds, each defaulting to "Same as all Arcade apps"; every sound sits on top of a visible change, so muting hides nothing. |
+| SND-3 (H) | MUST (Link 1.5, apps with sound): no sound in the first 1.5 s after start, and none on restore, background refresh or replayed history. |
 
 ## Budgets
 

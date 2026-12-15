@@ -5,6 +5,26 @@ and versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.5.0] — unreleased
+
+Interface sounds for the suite. Additive and optional: an app that doesn't move its pin or doesn't play sounds works
+as before.
+
+### Added
+
+- **Sounds (SPEC §8.8).** 41 Glass clips and the Shelf wood set in `assets/sounds/glass/`, rendered deterministically
+  by `tools/sounds`; `spec/sound-events.json` (52 events with levels, labels and rules) and `spec/vectors/sound.json`.
+- Rust `sound` feature: `Sounds` (play on a worker thread that exits after 30 s idle, never panics into the app), the
+  shared gate (off, volume 0, OS interface sounds off, Frequent off, Do Not Disturb for off-screen events, 1.5 s start
+  quiet, 60 ms dedupe, per-event minimum interval, burst cap, repeat decay), suite settings in `sound.json` beside the
+  registry with per-app overrides, OS readers (GIO, Windows sound scheme and notification state, macOS UI sounds) and
+  outputs (libcanberra or libpulse-simple loaded at run time, `PlaySoundW`, AudioServices).
+- Windows Sound panel registration: `register` / `unregister` list each app's events under its own name.
+- Qt `ArcadeSound` with the same table, gate, settings and outputs (`ARCADE_LINK_SOUND`, on by default), no Qt
+  Multimedia.
+- `arcade-link sound status | list [--app] | play <event>`.
+- ARCADE_APP.md SND-1 (checked by `arcade-link conformance`), SND-2 and SND-3.
+
 ## [1.4.0] — 2026-12-13
 
 The shared parts of the premium plan. Everything is additive: an app that doesn't move its pin, or doesn't use a
