@@ -292,7 +292,7 @@ fn static_checks(root: &Path, package: bool, r: &mut Report) -> bool {
 }
 
 /// SND-1: an app plays sounds only through Link's `sound` module and only ids from
-/// `spec/sound-events.json`. A static scan: `play("…")`, `play_variant("…")` and
+/// `spec/sound-events.json`. A static scan: `play("…")`, `play_arg("…")`, `play_variant("…")` and
 /// `playVariant("…")` calls whose id starts with a known event namespace, plus
 /// audio libraries that would bypass Link. An app with neither is a SKIP.
 fn snd1(root: &Path, r: &mut Report) {
@@ -360,7 +360,7 @@ fn snd1(root: &Path, r: &mut Report) {
 /// looking through `QStringLiteral(`, `QLatin1String(` and `u"…"` wrappers.
 fn played_ids(text: &str) -> Vec<String> {
     let mut out = Vec::new();
-    for call in ["play(", "play_variant(", "playVariant("] {
+    for call in ["play(", "play_arg(", "play_variant(", "playVariant("] {
         let mut rest = text;
         while let Some(at) = rest.find(call) {
             let before = rest[..at].chars().next_back();
@@ -657,10 +657,12 @@ mod tests {
 
     #[test]
     fn snd1_passes_known_ids_and_skips_apps_without_sound() {
-        let (s, _) = snd1_of(&[("src/main.rs", "s.play(\"wheel.select\"); s.play_variant(\"wheel.hover\", 2);")]);
+        let (s, _) = snd1_of(&[("src/main.rs", "s.play(\"wheel.select\"); s.play_arg(\"wheel.hover\", 2);")]);
         assert_eq!(s, Status::Pass);
         let (s, _) = snd1_of(&[("src/ui.cpp", "m_sound->play(QStringLiteral(\"look.open\"));")]);
         assert_eq!(s, Status::Pass);
+        let (s, _) = snd1_of(&[("src/main.rs", "s.play_arg(\"wheel.nope\", 1);")]);
+        assert_eq!(s, Status::Fail);
         let (s, _) = snd1_of(&[("src/main.rs", "fn main() {}")]);
         assert_eq!(s, Status::Skip);
     }
