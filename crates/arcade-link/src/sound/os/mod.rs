@@ -11,6 +11,8 @@ mod linux;
 mod macos;
 #[cfg(windows)]
 mod windows;
+#[cfg(all(windows, test))]
+pub(crate) use windows::default_value as windows_default_value;
 
 use std::path::PathBuf;
 

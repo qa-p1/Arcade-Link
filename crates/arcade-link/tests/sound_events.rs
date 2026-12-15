@@ -83,3 +83,26 @@ fn every_event_has_a_clip() {
         assert!(matches!(e["level"].as_str(), Some("normal" | "frequent" | "hero")), "{id}: level");
     }
 }
+
+#[cfg(feature = "sound")]
+#[test]
+fn every_app_has_its_events_and_labels() {
+    use arcade_link::sound::app_events;
+    let counts = [
+        ("arcade.wheel", 6),
+        ("arcade.find", 7),
+        ("arcade.look", 4),
+        ("arcade.lens", 6),
+        ("arcade.box", 6),
+        ("arcade.clipboard", 8),
+        ("arcade.shelf", 7),
+        ("arcade.control", 4),
+        ("arcade.tools", 4),
+    ];
+    for (app, n) in counts {
+        let ev = app_events(app);
+        assert_eq!(ev.len(), n, "{app}");
+        assert!(ev.iter().all(|e| !e.label.is_empty()), "{app}");
+    }
+    assert!(arcade_link::sound::register("arcade.wheel", "Arcade Wheel", &std::env::temp_dir()).is_ok());
+}

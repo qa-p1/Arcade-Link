@@ -50,6 +50,9 @@ pub struct EventDef {
     pub id: String,
     /// Clip name under `assets/sounds/glass/`.
     pub clip: String,
+    /// What happens, for people (the Windows Sound panel lists it).
+    #[serde(default)]
+    pub label: String,
     /// Weight.
     pub level: Level,
     /// Minimum time between two plays of this event.

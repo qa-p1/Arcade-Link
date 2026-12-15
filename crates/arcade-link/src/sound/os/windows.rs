@@ -9,7 +9,7 @@ fn wide(s: &str) -> Vec<u16> {
 }
 
 /// The default value of `HKCU\<subkey>`, expanded, or `None` when missing.
-pub(super) fn default_value(subkey: &str) -> Option<String> {
+pub(crate) fn default_value(subkey: &str) -> Option<String> {
     let key = wide(subkey);
     let flags = RRF_RT_REG_SZ | RRF_RT_REG_EXPAND_SZ;
     let mut size = 0u32;

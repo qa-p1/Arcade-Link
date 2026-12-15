@@ -54,6 +54,30 @@ pub fn system_output(app_id: &str) -> Box<dyn Output> {
     }
 }
 
+/// The name of the output [`system_output`] picks here: `canberra`, `pulse`, `playsound`,
+/// `system-sounds` or `silent`.
+pub fn system_backend(app_id: &str) -> &'static str {
+    #[cfg(target_os = "linux")]
+    {
+        linux::choose(app_id, linux::Canberra::load, linux::Pulse::load).1
+    }
+    #[cfg(windows)]
+    {
+        let _ = app_id;
+        "playsound"
+    }
+    #[cfg(target_os = "macos")]
+    {
+        let _ = app_id;
+        "system-sounds"
+    }
+    #[cfg(not(any(target_os = "linux", windows, target_os = "macos")))]
+    {
+        let _ = app_id;
+        "silent"
+    }
+}
+
 /// Gain to decibels, for outputs that take a volume in dB.
 #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
 pub(crate) fn db(gain: f32) -> f32 {

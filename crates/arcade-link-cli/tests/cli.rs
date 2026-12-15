@@ -119,3 +119,19 @@ fn manifests_validate() {
     std::fs::write(&path, r#"{"schema":1,"name":"X"}"#).unwrap();
     assert!(!home.cmd(&["check-manifest", path.to_str().unwrap()]).status.success());
 }
+
+#[test]
+fn sound_status_prints_json() {
+    let home = Home::new("sound-status");
+    let out = home.cmd(&["sound", "status"]);
+    assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
+    let v: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
+    assert_eq!(v["suite"]["enabled"], true);
+    assert_eq!(v["suite"]["volume"], 60);
+    assert!(v["os"]["uiSounds"].is_boolean());
+    assert!(v["backend"].is_string());
+    let list = home.cmd(&["sound", "list", "--app", "wheel"]);
+    assert_eq!(String::from_utf8_lossy(&list.stdout).lines().count(), 6);
+    let bad = home.cmd(&["sound", "play", "wheel.boom"]);
+    assert!(!bad.status.success());
+}

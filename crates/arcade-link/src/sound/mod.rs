@@ -17,11 +17,13 @@ mod handle;
 mod os;
 mod output;
 mod prefs;
+mod register;
 pub mod testing;
 
 pub use clips::{all as all_clips, clip, Clip, RATE};
 pub use gate::{events, rules, Env, EventDef, Gate, Level, Rules};
 pub use handle::{Options, Sounds};
 pub use os::{read_os_gates, windows_event_file, OsGates};
-pub use output::{system_output, Output, Silent};
+pub use output::{system_backend, system_output, Output, Silent};
 pub use prefs::{effective, AppOverride, SuitePrefs};
+pub use register::{app_events, register, unregister};

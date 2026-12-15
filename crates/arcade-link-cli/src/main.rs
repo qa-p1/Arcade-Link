@@ -139,6 +139,7 @@ fn main() -> ExitCode {
         Some("verify-manifest") => release::verify(&args),
         Some("keygen") => release::keygen(&args),
         Some("conformance") => conformance::run(&args),
+        Some("sound") => sound(&loc, &args),
         Some("-V" | "--version") => {
             println!("arcade-link {}", env!("CARGO_PKG_VERSION"));
             Ok(())
@@ -418,4 +419,51 @@ fn check_manifest(args: &[String]) -> Result<(), String> {
     let m = Manifest::from_json(&text)?;
     println!("{} {} ok: {} actions", m.id, m.version, m.actions.len());
     Ok(())
+}
+
+/// `sound status [--app <id>]`, `sound list [--app <id>]`, `sound play <event> [--variant <n>]`.
+fn sound(loc: &Locations, args: &[String]) -> Result<(), String> {
+    use arcade_link::sound::{effective, events, read_os_gates, system_backend, AppOverride, Options, Sounds, SuitePrefs};
+    let app = value(args, "--app").map_or_else(|| "arcade.link".to_string(), app_id);
+    match args.get(1).map(String::as_str) {
+        Some("status") => {
+            let os = read_os_gates();
+            let suite = SuitePrefs::load(loc);
+            let (enabled, volume, frequent) = effective(&suite, &AppOverride::default());
+            let out = json!({
+                "platform": arcade_link::paths::current_platform(),
+                "backend": system_backend(&app),
+                "os": {"uiSounds": os.ui_sounds, "inputFeedback": os.input_feedback, "doNotDisturb": os.dnd},
+                "suite": {"file": loc.sound_prefs(), "enabled": enabled, "volume": volume, "frequent": frequent},
+            });
+            println!("{}", serde_json::to_string_pretty(&out).map_err(|e| e.to_string())?);
+            Ok(())
+        }
+        Some("list") => {
+            let mut ids: Vec<_> = events().values().collect();
+            ids.sort_by(|a, b| a.id.cmp(&b.id));
+            let prefix = value(args, "--app").map(|a| format!("{}.", a.rsplit('.').next().unwrap_or(a)));
+            for e in ids.into_iter().filter(|e| prefix.as_ref().is_none_or(|p| e.id.starts_with(p.as_str()))) {
+                println!("{:<20} {:<11} {:<9} {}", e.id, e.clip, format!("{:?}", e.level).to_lowercase(), e.label);
+            }
+            Ok(())
+        }
+        Some("play") => {
+            let event = args.get(2).ok_or("sound play needs an event id, e.g. wheel.select")?;
+            let def = events().get(event.as_str()).ok_or_else(|| format!("no sound event {event}; see `sound list`"))?;
+            let owner = format!("arcade.{}", def.id.split('.').next().unwrap_or("link"));
+            let o = Options { started: std::time::Instant::now() - std::time::Duration::from_secs(5), ..Options::default() };
+            let s = Sounds::with(&owner, loc, arcade_link::sound::system_output(&owner), o);
+            match value(args, "--variant").map(str::parse::<u8>) {
+                Some(Ok(i)) => s.play_arg(event, i),
+                Some(Err(_)) => return Err("--variant needs a number".into()),
+                None => s.play(event),
+            }
+            s.sync();
+            // Give the OS mixer time to finish the clip before the process exits.
+            std::thread::sleep(std::time::Duration::from_millis(900));
+            Ok(())
+        }
+        _ => Err("sound needs status, list or play".into()),
+    }
 }
