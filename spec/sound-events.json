@@ -1,0 +1,239 @@
+{
+  "schema": 1,
+  "voice": "glass",
+  "rules": {
+    "dedupe_ms": 60,
+    "repeat_window_ms": 2000,
+    "repeat_step": 0.15,
+    "repeat_floor": 0.3,
+    "frequent_gain": 0.6,
+    "startup_quiet_ms": 1500,
+    "burst_window_ms": 100,
+    "burst_max": 4
+  },
+  "events": {
+    "wheel.open": {
+      "clip": "open",
+      "level": "normal"
+    },
+    "wheel.hover": {
+      "clip": "tick",
+      "level": "frequent",
+      "variants": [
+        "tick-0",
+        "tick-1",
+        "tick-2",
+        "tick-3",
+        "tick-4",
+        "tick-5"
+      ]
+    },
+    "wheel.select": {
+      "clip": "select",
+      "level": "normal"
+    },
+    "wheel.cancel": {
+      "clip": "close",
+      "level": "normal"
+    },
+    "wheel.sub": {
+      "clip": "sub",
+      "level": "normal"
+    },
+    "wheel.disabled": {
+      "clip": "nope",
+      "level": "normal"
+    },
+    "find.open": {
+      "clip": "open",
+      "level": "normal"
+    },
+    "find.nav": {
+      "clip": "nav",
+      "level": "frequent"
+    },
+    "find.none": {
+      "clip": "none",
+      "level": "normal"
+    },
+    "find.launch": {
+      "clip": "select",
+      "level": "normal"
+    },
+    "find.copy": {
+      "clip": "copy",
+      "level": "normal"
+    },
+    "find.reveal": {
+      "clip": "sub",
+      "level": "normal"
+    },
+    "find.close": {
+      "clip": "close",
+      "level": "normal"
+    },
+    "look.open": {
+      "clip": "pop",
+      "level": "frequent"
+    },
+    "look.close": {
+      "clip": "dip",
+      "level": "frequent"
+    },
+    "look.next": {
+      "clip": "nav",
+      "level": "frequent"
+    },
+    "look.fail": {
+      "clip": "none",
+      "level": "normal"
+    },
+    "lens.arm": {
+      "clip": "arm",
+      "level": "normal"
+    },
+    "lens.snap": {
+      "clip": "tick",
+      "level": "normal"
+    },
+    "lens.capture": {
+      "clip": "capture",
+      "level": "normal"
+    },
+    "lens.detect": {
+      "clip": "detect",
+      "level": "normal"
+    },
+    "lens.done": {
+      "clip": "success",
+      "level": "normal"
+    },
+    "lens.fail": {
+      "clip": "error",
+      "level": "normal"
+    },
+    "box.start": {
+      "clip": "go",
+      "level": "normal"
+    },
+    "box.step": {
+      "clip": "nav",
+      "level": "frequent"
+    },
+    "box.done": {
+      "clip": "success",
+      "level": "normal"
+    },
+    "box.quick": {
+      "clip": "pop",
+      "level": "normal"
+    },
+    "box.undo": {
+      "clip": "undo",
+      "level": "normal"
+    },
+    "box.fail": {
+      "clip": "error",
+      "level": "normal"
+    },
+    "clipboard.copy": {
+      "clip": "copy",
+      "level": "frequent"
+    },
+    "clipboard.synced": {
+      "clip": "synced",
+      "level": "normal",
+      "min_interval_ms": 4000
+    },
+    "clipboard.received": {
+      "clip": "received",
+      "level": "normal",
+      "offscreen": true
+    },
+    "clipboard.paste": {
+      "clip": "select",
+      "level": "normal"
+    },
+    "clipboard.pin": {
+      "clip": "pin",
+      "level": "normal"
+    },
+    "clipboard.delete": {
+      "clip": "del",
+      "level": "normal"
+    },
+    "clipboard.paired": {
+      "clip": "paired",
+      "level": "hero"
+    },
+    "clipboard.pairfail": {
+      "clip": "error",
+      "level": "normal"
+    },
+    "shelf.show": {
+      "clip": "wood-show",
+      "level": "normal"
+    },
+    "shelf.hover": {
+      "clip": "wood-wake",
+      "level": "frequent"
+    },
+    "shelf.drop": {
+      "clip": "wood-drop",
+      "level": "normal"
+    },
+    "shelf.group": {
+      "clip": "wood-stack",
+      "level": "normal"
+    },
+    "shelf.remove": {
+      "clip": "wood-lift",
+      "level": "normal"
+    },
+    "shelf.out": {
+      "clip": "wood-out",
+      "level": "normal"
+    },
+    "shelf.clear": {
+      "clip": "wood-clear",
+      "level": "normal"
+    },
+    "control.end": {
+      "clip": "snip",
+      "level": "normal"
+    },
+    "control.toggle": {
+      "clip": "switch-on",
+      "level": "frequent",
+      "variants": [
+        "switch-off",
+        "switch-on"
+      ]
+    },
+    "control.clean": {
+      "clip": "sweep",
+      "level": "normal"
+    },
+    "control.uninstall": {
+      "clip": "success",
+      "level": "normal"
+    },
+    "tools.available": {
+      "clip": "notify",
+      "level": "normal",
+      "offscreen": true
+    },
+    "tools.done": {
+      "clip": "success",
+      "level": "normal"
+    },
+    "tools.rollback": {
+      "clip": "undo",
+      "level": "normal"
+    },
+    "tools.fail": {
+      "clip": "error",
+      "level": "normal"
+    }
+  }
+}
