@@ -1,0 +1,8 @@
+{
+  "name": "arcade-sound-render",
+  "private": true,
+  "type": "module",
+  "description": "Renders the Arcade UI sound clips (Glass voice, Wood tray Shelf) from the approved sound bench recipes.",
+  "scripts": { "render": "node render.mjs", "check": "node check.mjs" },
+  "devDependencies": { "node-web-audio-api": "2.3.0" }
+}
