@@ -26,6 +26,8 @@ design = []
 release = ["dep:sha2", "dep:fastcdc", "dep:blake3", "dep:blake2", "dep:ed25519-dalek", "dep:base64"]
 # The design kit applied to egui (Visuals, spacing, fonts).
 design-egui = ["design", "dep:egui"]
+# UI sounds: the shared Glass clips, the policy gate, OS sound settings and playback.
+sound = []
 
 [dependencies]
 serde = { version = "1", features = ["derive"] }
