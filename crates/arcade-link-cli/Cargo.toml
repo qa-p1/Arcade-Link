@@ -13,7 +13,7 @@ name = "arcade-link"
 path = "src/main.rs"
 
 [dependencies]
-arcade-link = { path = "../arcade-link", features = ["watch", "trayhost", "install", "release"] }
+arcade-link = { path = "../arcade-link", features = ["watch", "trayhost", "install", "release", "sound"] }
 serde_json = "1"
 
 [target.'cfg(unix)'.dependencies]

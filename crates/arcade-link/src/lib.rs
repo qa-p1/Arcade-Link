@@ -56,6 +56,8 @@ pub mod runtime;
 pub mod search;
 pub mod server;
 pub mod shortcuts;
+#[cfg(feature = "sound")]
+pub mod sound;
 pub mod transport;
 #[cfg(feature = "trayhost")]
 pub mod trayhost;

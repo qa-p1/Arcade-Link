@@ -42,7 +42,8 @@ def bundle(destination: Path, revision="HEAD", check=False):
         return old
     commit = git("rev-parse", "--verify", f"{revision}^{{commit}}").decode().strip()
     names = git("ls-tree", "-r", "--name-only", commit).decode().splitlines()
-    names = [n for n in names if n.startswith(("qt/", "spec/vectors/", "fixtures/", "design/qml/")) or n in (
+    names = [n for n in names if n.startswith(("qt/", "spec/vectors/", "fixtures/", "design/qml/", "assets/sounds/")) or n in (
+        "spec/sound-events.json",
         "design/fonts/InterVariable.ttf", "design/fonts/OFL.txt",
         "SPEC.md", "Cargo.toml", "tools/arcade-release.py", "tools/validate_shortcuts.py",
         "spec/shortcuts.schema.json", "spec/shortcut-sheet.schema.json", "spec/receipt.schema.json",

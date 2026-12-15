@@ -18,6 +18,11 @@ class VendorTests(unittest.TestCase):
             self.assertIn("qt/ArcadePaths.cpp", pin["files"])
             self.assertIn("design/qml/Arcade/Theme.qml", pin["files"])
             self.assertIn("design/fonts/InterVariable.ttf", pin["files"])
+            # ArcadeSound's resources: arcade_sounds.qrc names the clips and the event table.
+            self.assertIn("qt/arcade_sounds.qrc", pin["files"])
+            self.assertIn("spec/sound-events.json", pin["files"])
+            self.assertIn("assets/sounds/glass/open.wav", pin["files"])
+            self.assertIn("assets/sounds/glass/wood-drop.wav", pin["files"])
             self.assertEqual(vendor_qt.bundle(target, check=True), pin)
             (target / "qt/ArcadeLink.cpp").write_text("changed", encoding="utf-8")
             with self.assertRaisesRegex(ValueError, "differs from the pin"):

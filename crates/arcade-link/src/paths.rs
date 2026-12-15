@@ -140,6 +140,11 @@ impl Locations {
         self.beside_registry("offers.json")
     }
 
+    /// The suite-wide sound switch, volume and frequent toggle (Tools writes it; every app reads it).
+    pub fn sound_prefs(&self) -> PathBuf {
+        self.beside_registry("sound.json")
+    }
+
     fn beside_registry(&self, name: &str) -> PathBuf {
         match self.registry.parent() {
             Some(parent) if !parent.as_os_str().is_empty() => parent.join(name),
