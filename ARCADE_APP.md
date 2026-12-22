@@ -82,13 +82,14 @@ Create a new app from the template (`template/`, published as `qa-p1/Arcade-temp
 
 | ID | Rule |
 |---|---|
-| PERF-1 (H) | MUST: background-idle memory within the app's budget (PSS/RSS MB): Tools 30/50, Box 60/80, Look 50/70, Find 42/48, Lens 8/8, Shelf 40/48, Wheel 30/50, Clipboard 105/130, Control 8/12 (its shortcut keeper; see the on-demand profile); a new app gets a budget in this table before release. All apps together stay under 500/500 in the background. |
+| PERF-1 (H) | MUST: background-idle memory within the app's budget (PSS/RSS MB): Tools 30/50, Box 60/80, Look 50/70, Find 42/48, Lens 8/8, Shelf 40/48, Wheel 30/50, Clipboard 105/130, Control 8/12; a new app gets a budget in this table before release. All apps together stay under 500/500 in the background. |
 | PERF-2 (H) | MUST: cold start, show latency and disk use within the budgets in the app's spec; the installer cache is bounded. |
 | PERF-3 (H, advisory) | ADVISORY, not enforced yet: every overlay paints its first frame within 100 ms (p95) of its global shortcut, measured from the key press to the first painted frame, on a warm instance. Keeping a surface warm for this must stay inside PERF-1: bounded (e.g. released 60 s after hide), no resident pre-warming that raises idle memory meaningfully. The app reports the last 20 shows as `status.firstFrameMs: {last, p95, samples}` in `app.status` and `--status` (SPEC §7.1); on-demand apps keep their surface 60 s after a hide. `arcade-link conformance` reads `firstFrameMs` from `--status` and reports it as SKIP (advisory) with the numbers; no gate fails on it; it becomes a MUST only in a later Link release that says so. |
 
 ## On-demand profile
 
-An app that has nothing to do in the background (Arcade Control) may run **on demand**: it starts on a shortcut,
+An app that has nothing to do in the background (Arcade Control on macOS; it stays in the tray on Windows and Linux
+since 1.1) may run **on demand**: it starts on a shortcut,
 shows its window and exits when the window is hidden and no job is running. It declares this with
 `X-Arcade-Lifetime=on-demand` in its `dev.arcade.<Name>.desktop` entry and `"lifetime":"on-demand"` in its
 `--status` JSON. For such an app:

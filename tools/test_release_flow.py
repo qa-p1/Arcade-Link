@@ -31,6 +31,15 @@ class WindowsInstallerOf(unittest.TestCase):
             rf.windows_installer_of(release("nsis", "inno"))
 
 
+class ArtifactPatterns(unittest.TestCase):
+    def test_braces_become_one_pattern_each(self):
+        self.assertEqual(rf.expand_braces("{linux-appimage,windows-installer,macos-dmg}"), ["linux-appimage", "windows-installer", "macos-dmg"])
+        self.assertEqual(rf.expand_braces("pkg-{linux,mac-{x64,arm64}}-*"), ["pkg-linux-*", "pkg-mac-x64-*", "pkg-mac-arm64-*"])
+
+    def test_a_plain_glob_is_unchanged(self):
+        self.assertEqual(rf.expand_braces("release-*"), ["release-*"])
+
+
 class AssetNames(unittest.TestCase):
     def folder(self, *names):
         d = Path(self.enterContext(tempfile.TemporaryDirectory()))

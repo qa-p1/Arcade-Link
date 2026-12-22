@@ -9,6 +9,7 @@ app-nightly.yml); `gh` must be logged in (GITHUB_TOKEN in Actions) and
                              [--windows-installer nsis|inno]
     release_flow.py promote  --repo O/R --rc-tag T [--tag T2] [--draft]
     release_flow.py changed  --repo O/R --sha SHA      # exit 0 if SHA differs from the newest nightly's commit
+    release_flow.py patterns GLOB                      # GLOB without {a,b} braces, one per line, for `gh --pattern`
 
 Payload files are never rebuilt or changed: promotion downloads the rc's files,
 checks them against the rc manifest, publishes them under the stable tag with
@@ -193,6 +194,20 @@ def changed(a: argparse.Namespace) -> None:
     print("changed")
 
 
+def expand_braces(pattern: str) -> list[str]:
+    """`{a,b}-*` as `a-*` and `b-*`: Go's filepath.Match (`gh run download --pattern`) knows no braces."""
+    found = re.search(r"\{([^{}]*)\}", pattern)
+    if not found:
+        return [pattern]
+    head, tail = pattern[: found.start()], pattern[found.end() :]
+    # Nested braces open from the inside out, which can repeat an outer choice.
+    return list(dict.fromkeys(p for part in found[1].split(",") for p in expand_braces(head + part.strip() + tail)))
+
+
+def patterns(a) -> None:
+    print("\n".join(expand_braces(a.glob)))
+
+
 def main() -> None:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = p.add_subparsers(dest="cmd", required=True)
@@ -211,8 +226,10 @@ def main() -> None:
     ch = sub.add_parser("changed")
     ch.add_argument("--repo", required=True)
     ch.add_argument("--sha", required=True)
+    pat = sub.add_parser("patterns")
+    pat.add_argument("glob")
     a = p.parse_args()
-    {"publish": publish, "promote": promote, "changed": changed}[a.cmd](a)
+    {"publish": publish, "promote": promote, "changed": changed, "patterns": patterns}[a.cmd](a)
 
 
 if __name__ == "__main__":

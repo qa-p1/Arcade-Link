@@ -93,7 +93,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        app: [arcade.box, arcade.lens, arcade.look, arcade.wheel, arcade.shelf, arcade.find, arcade.clipboard]
+        app: [arcade.box, arcade.lens, arcade.look, arcade.wheel, arcade.shelf, arcade.find, arcade.control, arcade.clipboard]
     steps:
       - uses: actions/checkout@v7
       - uses: actions/download-artifact@v8

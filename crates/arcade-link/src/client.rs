@@ -263,6 +263,8 @@ impl Client {
         // this only happens during an active job, never while idle.
         let _ = self.io.recv_timeout(&self.stream, cancel.map(|_| Duration::from_millis(100)));
         let mut cancel_sent = false;
+        // Events for a subscriber that arrive meanwhile stay available to `next_notification`.
+        let mut others = std::collections::VecDeque::new();
         let result = loop {
             if let Some(flag) = cancel {
                 if flag.load(Ordering::SeqCst) && !cancel_sent {
@@ -280,8 +282,8 @@ impl Client {
             };
             let p = m.params();
             if p.get("job").and_then(Value::as_str) != Some(job) {
-                if m.kind() == wire::Kind::Notification {
-                    continue;
+                if m.kind() == wire::Kind::Notification && !matches!(m.method.as_deref(), Some(method::JOB_PROGRESS | method::JOB_DONE)) {
+                    others.push_back(m);
                 }
                 continue;
             }
@@ -297,6 +299,8 @@ impl Client {
                 _ => {}
             }
         };
+        others.append(&mut self.notifications);
+        self.notifications = others;
         let _ = self.io.recv_timeout(&self.stream, Some(CALL_TIMEOUT));
         result
     }

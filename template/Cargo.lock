@@ -84,8 +84,8 @@ dependencies = [
 
 [[package]]
 name = "arcade-link"
-version = "1.0.3"
-source = "git+https://github.com/qa-p1/Arcade-Link?tag=v1.0.3#4cf9eff509d2c8b1fe3b3bee85072d7c73eac468"
+version = "1.5.0"
+source = "git+https://github.com/qa-p1/Arcade-Link?tag=v1.5.0#865d0e41f299f79e57a991c4efd858f8caf895cf"
 dependencies = [
  "egui",
  "getrandom 0.4.3",

@@ -2,14 +2,14 @@
 
 **Protocol version 1 (frozen) · manifest schema 1**
 
-Arcade Link is how the seven independent apps (Box, Lens, Look, Wheel,
-Clipboard, Find and Shelf) and the optional host, Tools, recognize each other and work together. It is a
+Arcade Link is how the eight independent apps (Box, Lens, Look, Wheel,
+Clipboard, Find, Shelf and Control) and the optional host, Tools, recognize each other and work together. It is a
 protocol and a small library, not a process: there is no broker. Apps find
 each other through a file-based registry and talk directly over a local
 socket. Nothing has to run except the two apps in a conversation.
 
 Implementations: the Rust crate in `crates/arcade-link` (Box, Lens, Look,
-Clipboard's core, Find, Tools) and the Qt module in `qt/` (Wheel and Shelf).
+Clipboard's core, Find, Control, Tools) and the Qt module in `qt/` (Wheel and Shelf).
 Both implementations share the original and additive v0.3 conformance
 vectors. Protocol and manifest schema remain 1.
 
@@ -242,7 +242,9 @@ The resident instance listens on a local socket and writes
 ### 4.2 Messages
 
 One UTF-8 JSON object per line, at most 1 MiB including the newline. Every
-message has `v` (the sender's protocol version, ≥ 1).
+message has `v` (the sender's protocol version, ≥ 1). A result that would not fit
+is answered with `too_large` instead, and an event that would not fit is left
+out: a large result belongs in a file (§5).
 
 | Kind | Fields |
 |---|---|

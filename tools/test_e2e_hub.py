@@ -28,6 +28,22 @@ class HubHarnessTests(unittest.TestCase):
                 apps = {f.apps[0] for f in e2e.CHECKS['tools-hub'] if f.__name__.endswith(suffix)}
                 self.assertEqual(apps, set(e2e.APP_IDS))
 
+    def test_the_served_catalog_is_never_older_than_the_snapshot_built_into_tools(self):
+        import datetime
+        from real_apps import served_date
+        now = datetime.datetime(2026, 12, 22, 9, tzinfo=datetime.timezone.utc)
+        self.assertGreater(served_date('2026-12-08', now), '2026-12-08')
+        self.assertGreater(served_date('2026-12-22', now), '2026-12-22')
+        self.assertGreaterEqual(served_date('2027-01-05', now), '2027-01-05')
+
+    def test_every_app_with_a_build_recipe_is_built_by_the_nightly(self):
+        import fleet_build
+        workflow = (Path(__file__).resolve().parents[1] / '.github/workflows/e2e.yml').read_text(encoding='utf-8')
+        line = next(l for l in workflow.splitlines() if l.strip().startswith('app: ['))
+        built = {app.strip() for app in line.split('[')[1].rstrip(']').split(',')}
+        self.assertEqual(built, set(fleet_build.RECIPES))
+        self.assertEqual(built, set(e2e.APPS))
+
     def test_skips_are_not_passes_and_are_strict_unless_allowed(self):
         def unavailable(_session):
             raise e2e.SkipCheck('arcade.find: no successful CI AppImage available')
@@ -155,6 +171,8 @@ class HubHarnessTests(unittest.TestCase):
              'config/Arcade Wheel/Arcade Wheel/config.json', 'link'),
             ('arcade.clipboard', 'clipdata/settings.json',
              'data/dev.arcade.clipboard/shared_preferences.json', 'link_enabled'),
+            ('arcade.control', 'arcade/.config/arcade/control/settings.json',
+             'config/arcade/control/settings.json', 'linkEnabled'),
         ]
         with tempfile.TemporaryDirectory() as directory:
             session = SimpleNamespace(root=Path(directory))

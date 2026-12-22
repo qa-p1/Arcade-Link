@@ -1,7 +1,7 @@
 # Shared tray glyphs
 
 The SVGs here are generated copies of [`design/glyphs/`](../../design/glyphs)
-(`python3 design/generate.py`); edit those. All seven apps and Tools have monochrome SVGs on the family's 16-unit grid:
+(`python3 design/generate.py`); edit those. Every app has monochrome SVGs on the family's 16-unit grid:
 Box, Lens, Look, Wheel, Clipboard, Find, Shelf and Tools. SVG `currentColor`
 follows the caller's foreground color. Keep the original SVG for themed trays.
 

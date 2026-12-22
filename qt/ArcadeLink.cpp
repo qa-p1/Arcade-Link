@@ -98,10 +98,10 @@ QString peerDescription(const QString &app, const QString &peer)
         {QStringLiteral("arcade.lens>arcade.control"), QStringLiteral("Find a selected app or process name in Control.")},
         {QStringLiteral("arcade.control>arcade.box"), QStringLiteral("Start Box Flows when apps are installed, removed or updated.")},
         {QStringLiteral("arcade.control>arcade.lens"), QStringLiteral("Look up a selected app or process in Control.")},
-        {QStringLiteral("arcade.control>arcade.look"), QStringLiteral("Preview the largest files Storage finds.")},
+        {QStringLiteral("arcade.control>arcade.look"), QStringLiteral("See how much space a folder you preview takes.")},
         {QStringLiteral("arcade.control>arcade.wheel"), QStringLiteral("Open your apps or what's running from the wheel.")},
         {QStringLiteral("arcade.control>arcade.clipboard"), QStringLiteral("Copy process and system details to your history.")},
-        {QStringLiteral("arcade.control>arcade.shelf"), QStringLiteral("Keep large files from Storage on a shelf.")},
+        {QStringLiteral("arcade.control>arcade.shelf"), QStringLiteral("See how much space a folder on your shelf takes.")},
         {QStringLiteral("arcade.control>arcade.find"), QStringLiteral("Show a folder's size from your search.")},
         {QStringLiteral("arcade.control>arcade.tools"), QStringLiteral("Hand Arcade apps' installs and removals to Tools.")},
         {QStringLiteral("arcade.box>arcade.control"), QStringLiteral("Open processes, system information and folder sizes in Control.")},
@@ -760,7 +760,10 @@ QByteArray notificationLine(const QString &method, const QJsonObject &params)
 
 QByteArray responseLine(qint64 id, const QJsonValue &result)
 {
-    return line({{QStringLiteral("v"), ProtocolVersion}, {QStringLiteral("id"), id}, {QStringLiteral("result"), result}});
+    const QByteArray out = line({{QStringLiteral("v"), ProtocolVersion}, {QStringLiteral("id"), id}, {QStringLiteral("result"), result}});
+    // The other side ends a connection at a longer line, so send the error the result is (SPEC §4.2).
+    if (out.size() > MaxLineBytes) return errorLine(id, Error::make(QStringLiteral("too_large"), QStringLiteral("the result is too large"), {}, MaxLineBytes));
+    return out;
 }
 
 QByteArray errorLine(qint64 id, const Error &error)
@@ -1348,7 +1351,12 @@ void Responder::finish(const QJsonObject &result) const
         p.insert(QStringLiteral("status"), QStringLiteral("success"));
         if (!p.contains(QStringLiteral("outputs"))) p.insert(QStringLiteral("outputs"), QJsonArray());
     }
-    if (d->socket) d->socket->write(notificationLine(QStringLiteral("job.done"), p));
+    QByteArray out = notificationLine(QStringLiteral("job.done"), p);
+    if (out.size() > MaxLineBytes)
+        out = notificationLine(QStringLiteral("job.done"),
+                               {{QStringLiteral("job"), d->jobId}, {QStringLiteral("status"), QStringLiteral("error")}, {QStringLiteral("outputs"), QJsonArray()},
+                                {QStringLiteral("error"), Error::make(QStringLiteral("too_large"), QStringLiteral("the result is too large"), {}, MaxLineBytes).toJson()}});
+    if (d->socket) d->socket->write(out);
     if (d->server) d->server->m_jobs.remove(d->jobId);
 }
 

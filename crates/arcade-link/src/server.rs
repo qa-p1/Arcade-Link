@@ -21,6 +21,8 @@ use crate::wire::{self, method, InvokeRequest, InvokeResult, JobDone, JobProgres
 
 /// How long a new connection may take to say `hello`.
 const HELLO_TIMEOUT: Duration = Duration::from_secs(2);
+/// How long to wait after a failed `accept`.
+const ACCEPT_RETRY: Duration = Duration::from_millis(50);
 
 /// What an app implements to serve the Link.
 pub trait Handler: Send + Sync + 'static {
@@ -341,12 +343,35 @@ impl Sink for Conn {
             return false;
         }
         let _g = self.write.lock().unwrap_or_else(|e| e.into_inner());
-        let ok = wire::write_message(&mut ArcWrite(&self.stream, &self.io), m).is_ok();
+        let Some(line) = line_that_fits(m) else { return true };
+        let mut out = ArcWrite(&self.stream, &self.io);
+        let ok = std::io::Write::write_all(&mut out, line.as_bytes()).and_then(|()| std::io::Write::flush(&mut out)).is_ok();
         if !ok {
-            self.alive.store(false, Ordering::SeqCst);
+            // Half a line may be on the wire, so nothing more can be said here. Close it: the caller learns at
+            // once instead of waiting out its timeout (a job's caller has none).
+            self.close();
         }
         ok
     }
+}
+
+/// `m` as a line. The other side ends a connection at a line over [`wire::MAX_LINE`], so a result that is too large
+/// goes out as the error it is (big results belong in files, SPEC §5); an event that is too large is left out.
+fn line_that_fits(m: &Message) -> Option<String> {
+    let line = m.to_line();
+    if line.len() <= wire::MAX_LINE {
+        return Some(line);
+    }
+    let error = LinkError::too_large(wire::MAX_LINE as u64);
+    if let Some(id) = m.id {
+        return Some(Message::response(id, Err(error)).to_line());
+    }
+    if m.method.as_deref() != Some(method::JOB_DONE) {
+        return None;
+    }
+    let job = m.params().get("job").and_then(Value::as_str).unwrap_or_default().to_string();
+    let done = JobDone { job, status: "error".into(), result: InvokeResult::message(error.message.clone()), error: Some(error) };
+    Some(Message::notification(method::JOB_DONE, serde_json::to_value(done).unwrap_or_default()).to_line())
 }
 
 struct ArcRead(Arc<Stream>, transport::IoControl);
@@ -459,7 +484,11 @@ impl Server {
                 if accept.stopping.load(Ordering::SeqCst) {
                     break;
                 }
-                let Ok(stream) = conn else { continue };
+                let Ok(stream) = conn else {
+                    // Out of file descriptors, say: `accept` fails again right away, so don't spin on it.
+                    std::thread::sleep(ACCEPT_RETRY);
+                    continue;
+                };
                 let inner = accept.clone();
                 let _ = std::thread::Builder::new().name("arcade-link-conn".into()).spawn(move || serve(inner, stream));
             }
@@ -593,7 +622,12 @@ fn serve(inner: Arc<Inner>, stream: Stream) {
     };
     let _ = io.recv_timeout(&stream, None);
     if let Ok(mut conns) = inner.conns.lock() {
+        conns.retain(|w| w.strong_count() > 0);
         conns.push(Arc::downgrade(&conn));
+    }
+    // `stop` closes the connections it finds listed; this one may have come just after.
+    if inner.stopping.load(Ordering::SeqCst) {
+        return;
     }
     let mut mine: Vec<String> = Vec::new();
     while let Ok(Some(m)) = reader.read_message() {
@@ -803,4 +837,26 @@ fn invoke(inner: &Inner, conn: &Arc<Conn>, peer: &PeerInfo, m: &Message, id: u64
         }
     }
     started
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_result_over_the_line_limit_becomes_an_error_the_caller_can_read() {
+        let big = json!({ "message": "x".repeat(wire::MAX_LINE) });
+        let line = line_that_fits(&Message::response(7, Ok(big.clone()))).unwrap();
+        let m: Message = serde_json::from_str(&line).unwrap();
+        assert_eq!((m.id, m.error.unwrap().code), (Some(7), ErrorCode::TooLarge));
+
+        let done = Message::notification(method::JOB_DONE, json!({ "job": "j-3", "status": "success", "result": big.clone() }));
+        let m: Message = serde_json::from_str(&line_that_fits(&done).unwrap()).unwrap();
+        let done: JobDone = serde_json::from_value(m.params().clone()).unwrap();
+        assert_eq!((done.job.as_str(), done.status.as_str(), done.error.unwrap().code), ("j-3", "error", ErrorCode::TooLarge));
+
+        assert!(line_that_fits(&Message::notification(method::APP_EVENT, big)).is_none());
+        let small = Message::response(1, Ok(json!({})));
+        assert_eq!(line_that_fits(&small).unwrap(), small.to_line());
+    }
 }

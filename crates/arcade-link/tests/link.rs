@@ -385,3 +385,51 @@ fn cancel_handlers_may_report_and_finish_synchronously() {
     assert_eq!(e.code, ErrorCode::Cancelled);
     std::fs::remove_dir_all(dir).ok();
 }
+
+#[test]
+fn events_that_arrive_during_a_job_are_kept_for_the_subscriber() {
+    let (dir, loc) = root("events-in-job");
+    let s = start(&loc, "arcade.echo", Arc::new(Echo::default()));
+    let mut c = Client::connect(&loc, "arcade.echo", &me()).unwrap();
+    c.subscribe(&["app.changed"]).unwrap();
+    let told = AtomicBool::new(false);
+    let r = c.invoke(
+        &InvokeRequest::new("slow", "t"),
+        &mut |_| {
+            if !told.swap(true, Ordering::SeqCst) {
+                s.notify_changed();
+            }
+        },
+        None,
+    );
+    assert_eq!(r.unwrap().message.as_deref(), Some("done"));
+    let m = c.next_notification(Some(Duration::from_secs(1))).unwrap();
+    assert_eq!(m.method.as_deref(), Some("app.changed"));
+    std::fs::remove_dir_all(dir).ok();
+}
+
+/// A caller that stops reading: the answer can't be written whole, so the connection ends instead of leaving the
+/// caller to wait for the rest of a line that never comes.
+#[cfg(unix)]
+#[test]
+fn a_connection_with_a_half_written_answer_is_closed() {
+    use std::io::{BufRead, BufReader, Read, Write};
+    let (dir, loc) = root("half-written");
+    let _s = start(&loc, "arcade.echo", Arc::new(Echo::default()));
+    let ep = endpoint::read(&loc, "arcade.echo").unwrap();
+    let stream = std::os::unix::net::UnixStream::connect(&ep.address).unwrap();
+    stream.set_read_timeout(Some(Duration::from_secs(5))).unwrap();
+    let line = |v: serde_json::Value| writeln!(&stream, "{v}").unwrap();
+    line(json!({"v": 1, "id": 1, "method": "hello", "params": {"token": ep.token, "client": me(), "protocol": [1]}}));
+    let mut reader = BufReader::new(&stream);
+    let mut hello = String::new();
+    reader.read_line(&mut hello).unwrap();
+    assert!(hello.contains("arcade.echo"), "{hello}");
+    let request = InvokeRequest::new("echo", "t").input(Content::plain("x".repeat(900 << 10)));
+    line(json!({"v": 1, "id": 2, "method": "invoke", "params": request}));
+    std::thread::sleep(Duration::from_millis(600));
+    let mut rest = Vec::new();
+    reader.read_to_end(&mut rest).expect("the server closed the connection");
+    assert!(!rest.ends_with(b"\n"), "the whole answer fitted; make it larger");
+    std::fs::remove_dir_all(dir).ok();
+}

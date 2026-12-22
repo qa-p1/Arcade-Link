@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import contextlib
+import datetime
 import hashlib
 import http.server
 import json
@@ -247,6 +248,12 @@ def test_signing_key():
     return match.group(1)
 
 
+def served_date(snapshot, now=None):
+    """An `updated` date Tools takes over its built-in snapshot (the later one wins, `prefer_snapshot`)."""
+    now = now or datetime.datetime.now(datetime.timezone.utc)
+    return max(now.strftime('%Y-%m-%dT%H:%M:%SZ'), snapshot)
+
+
 class Releases:
     """Fixture GitHub releases of real packaged executables, signed as real releases are, verified by Tools."""
     def __init__(self, s, apps=None):
@@ -275,8 +282,8 @@ class Releases:
         self.thread.start()
         self.url = f'http://127.0.0.1:{self.server.server_port}/'
         catalog = json.loads((e2e.TOOLS['dir'] / 'resources/catalog-snapshot/catalog.json').read_text(encoding='utf-8'))
-        catalog['updated'] = '2026-10-12T00:00:00Z'
-        catalog['bundles'] = [{'id': 'e2e', 'title': 'Arcade fleet', 'description': 'All seven apps in an isolated profile', 'apps': apps}]
+        catalog['updated'] = served_date(catalog.get('updated', ''))
+        catalog['bundles'] = [{'id': 'e2e', 'title': 'Arcade fleet', 'description': 'Every app in an isolated profile', 'apps': apps}]
         self.catalog = catalog
         self.routes['/catalog.json'] = json.dumps(catalog).encode()
         self.previous = {key: s.env.get(key) for key in ('ARCADE_TOOLS_TEST_SOURCE', 'ARCADE_TOOLS_CATALOG_URL', 'APPIMAGE_EXTRACT_AND_RUN')}

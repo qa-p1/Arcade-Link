@@ -14,12 +14,12 @@ from validate_shortcuts import validate
 
 
 @check("trayhost")
-def seven_watchers_hand_back_after_crash_and_restart_without_flash(s):
+def every_app_watcher_hands_back_after_crash_and_restart_without_flash(s):
     env = dict(s.env, ARCADE_HOME=str(s.root / "tray-probe"))
     with contextlib.ExitStack() as owned:
         host = owned.enter_context(LinesProcess(CLI, ["tray", "host"], env))
         host.expect("ready")
-        # On-demand apps (Control) have no tray.
+        # An on-demand app (ARCADE_APP.md) has no tray.
         trays = [app for app in APP_IDS if not APPS[app].get("on_demand")]
         watchers = {app: owned.enter_context(LinesProcess(CLI, ["tray", app], env)) for app in trays}
         for watcher in watchers.values():
@@ -27,7 +27,9 @@ def seven_watchers_hand_back_after_crash_and_restart_without_flash(s):
         host.command("exclude find")
         watchers["arcade.find"].expect("own")
         host.command("include find")
-        watchers["arcade.find"].expect("hosted")
+        # The two commands are milliseconds apart, so the settings file's event for the exclusion can arrive after the
+        # inclusion and repeat own, hosted. Read that too, or every later line is matched one change late.
+        watchers["arcade.find"].settle("hosted")
         for watcher in watchers.values():
             watcher.send("link off")
             watcher.expect("own")
@@ -58,7 +60,7 @@ def seven_watchers_hand_back_after_crash_and_restart_without_flash(s):
         for watcher in watchers.values():
             watcher.expect("own")
         off.expect("own")
-    return f"all seven Rust watchers; SIGKILL hand-back ms: {latencies}; restart/exclusion/link-off/clean quit passed"
+    return f"{len(watchers)} Rust watchers; SIGKILL hand-back ms: {latencies}; restart/exclusion/link-off/clean quit passed"
 
 
 @check("install")

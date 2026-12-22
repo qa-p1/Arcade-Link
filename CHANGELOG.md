@@ -5,7 +5,27 @@ and versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
-## [1.5.0] — unreleased
+### Fixed
+
+- **`app-nightly.yml` accepts `{a,b}` artifact globs** like `app-publish.yml` does. `gh run download` knows no braces,
+  so Lens' nightly failed every night with "no artifact matches any of the names or patterns provided".
+- **What Look and Shelf do with Control** is described as it works: Control shows how much space a folder takes. The old
+  sentences promised that Storage sends large files to them, which it doesn't.
+- **Ecosystem e2e:** the served test catalog is always newer than the snapshot built into Tools (Tools rightly
+  preferred the snapshot and called the test bundle unknown); Control is checked as the tray-resident app it is since
+  1.1, with a development build of its own; Tools' cheat-sheet shortcut is checked as rebindable.
+
+- **Rust server:** an answer that could only be written in part ends the connection, so the caller learns at once
+  (a job's caller waited forever); a result over the 1 MiB line limit arrives as `too_large` instead of ending the
+  connection (the Qt server too); a failing `accept` (out of file descriptors) no longer spins; closed connections no longer pile up in
+  an app that never publishes events; a connection made while the server stops is closed too.
+- **Rust client:** events that arrive while a job runs are kept for `next_notification`.
+
+### Changed
+
+- ARCADE_APP.md: Control follows the on-demand profile on macOS only.
+
+## [1.5.0] — 2026-12-15
 
 Interface sounds for the suite. Additive and optional: an app that doesn't move its pin or doesn't play sounds works
 as before.

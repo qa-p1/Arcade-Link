@@ -1,7 +1,7 @@
 # Arcade Link
 
-How the seven independent Arcade apps (Box, Lens, Look, Wheel, Clipboard,
-Find and Shelf) and the optional host, Tools, recognize each other and work together: a file-based
+How the eight independent Arcade apps (Box, Lens, Look, Wheel, Clipboard,
+Find, Shelf and Control) and the optional host, Tools, recognize each other and work together: a file-based
 registry, one local socket per running app, one shared vocabulary. A protocol
 and a small library, not a process.
 

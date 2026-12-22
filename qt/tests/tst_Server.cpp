@@ -108,6 +108,16 @@ private slots:
 
     // Link 1.4: a live search provider over the wire. The server keeps the caller's limit, drops malformed rows,
     // denies malformed params and passes the item's id only to searchRun.
+    void aResultOverTheLineLimitIsAnError()
+    {
+        const QByteArray line = responseLine(7, QJsonObject{{QStringLiteral("message"), QString(MaxLineBytes, QLatin1Char('x'))}});
+        QVERIFY(line.size() < MaxLineBytes);
+        const QJsonObject o = QJsonDocument::fromJson(line).object();
+        QCOMPARE(o.value(QStringLiteral("id")).toInt(), 7);
+        QCOMPARE(o.value(QStringLiteral("error")).toObject().value(QStringLiteral("code")).toString(), QStringLiteral("too_large"));
+        QVERIFY(!o.contains(QStringLiteral("result")));
+    }
+
     void searchProvider()
     {
         QTemporaryDir dir;

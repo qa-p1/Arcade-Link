@@ -242,7 +242,8 @@ def _legacy_entries_case(app):
     return legacy_entries
 
 
-for _app in FLEET:
+# Control's first release already used `dev.arcade.Control`: it has no old id to retire.
+for _app in LEGACY_DESKTOP_IDS:
     check('install')(_legacy_entries_case(_app))
 
 
@@ -263,7 +264,7 @@ def _development_case(app):
             manifest = json.loads((child.root / f'arcade/apps/{app}.json').read_text(encoding='utf-8'))
             # Tools' host manifest does not advertise the optional install
             # label. Its native installer status and absent receipt are the
-            # development-build contract; the seven peers publish install=dev.
+            # development-build contract; the eight peers publish install=dev.
             if app != 'arcade.tools':
                 assert manifest.get('install') == 'dev', (app, manifest.get('install'))
             assert not (child.root / f'arcade/installs/{app}.json').exists(), app
@@ -683,7 +684,7 @@ def portable_backup_restores_real_app_settings_in_a_second_arcade_home(s):
 def real_shortcut_documents_index_globals_and_in_app_keys(s):
     fleet(s)
     # Look deliberately has no default Linux global. Enable a real binding in
-    # this profile so all seven global sources can be exercised.
+    # this profile so every global source can be exercised.
     look_path = s.root / 'arcade/apps/arcade.look.json'
     if not json.loads(look_path.read_text(encoding='utf-8')).get('shortcuts'):
         call(s, 'arcade.look', 'app.shortcuts.set', {'id': 'preview-selection', 'accelerator': 'Ctrl+Alt+Shift+F9'})
@@ -842,14 +843,25 @@ for _app in FLEET:
     per_app('trayhost', _app, 'standalone_status_notifier_item', _own_sni)
 
 
-@check('shortcuts')
-def tools_overlay_shortcut_is_explicitly_fixed(s):
+def _tools_document(s):
     path = TOOLS['dir'] / 'docs/user/shortcuts.json'
     if not path.is_file():
         raise SkipCheck(f'Tools shortcut document unavailable at {path}')
     shortcut = next(k for g in json.loads(path.read_text())['groups'] if g['context'] == 'global' for k in g['shortcuts'])
-    assert shortcut['id'] == 'cheat-sheet' and shortcut['rebindable'] is False, shortcut
-    return 'Tools cheat-sheet is documented as nonrebindable; app.shortcuts.set round trips apply to the seven apps'
+    assert shortcut['id'] == 'cheat-sheet' and shortcut['rebindable'] is True, shortcut
+
+
+@check('shortcuts')
+def tools_overlay_shortcut_is_rebindable(s):
+    _tools_document(s)
+    s.start('arcade.tools')
+    # Tools keeps its shortcut out of its manifest, so the answer is the evidence.
+    changed = call(s, 'arcade.tools', 'app.shortcuts.set', {'id': 'cheat-sheet', 'accelerator': 'Ctrl+Alt+Shift+F8'})
+    assert isinstance(changed.get('applied'), bool) and changed.get('via') in ('native', 'portal', 'hyprland-runtime', 'manual'), changed
+    assert changed['applied'] or changed.get('hint'), changed
+    restored = call(s, 'arcade.tools', 'app.shortcuts.set', {'id': 'cheat-sheet', 'accelerator': 'Super+Slash'})
+    assert restored['applied'] or restored.get('hint'), restored
+    return f'Tools cheat-sheet: Super+Slash → Ctrl+Alt+Shift+F8 → Super+Slash; via={changed["via"]}, applied={changed["applied"]}'
 
 
 def _hosted_cycle(s, app):
@@ -907,6 +919,7 @@ def _disable_native_link(s, app):
             'arcade.look': ('config/arcade/look/settings.json', {'linkEnabled': False}),
             'arcade.wheel': ('config/arcade/wheel/settings.json', {'link': {'enabled': False}}),
             'arcade.clipboard': ('clipdata/settings.json', {'link_enabled': False}),
+            'arcade.control': ('arcade/.config/arcade/control/settings.json', {'linkEnabled': False}),
         }
         relative, changes = paths[app]
         path = s.root / relative
