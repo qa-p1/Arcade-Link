@@ -93,8 +93,10 @@ pub fn pid_alive(pid: u32) -> bool {
     }
     #[cfg(unix)]
     {
+        // A number past pid_t would turn negative, which `kill` reads as a process group.
+        let Ok(pid) = libc::pid_t::try_from(pid) else { return false };
         // SAFETY: signal 0 checks process existence without delivering a signal.
-        if unsafe { libc::kill(pid as libc::pid_t, 0) } == 0 {
+        if unsafe { libc::kill(pid, 0) } == 0 {
             return true;
         }
         io::Error::last_os_error().raw_os_error() == Some(libc::EPERM)
@@ -184,6 +186,7 @@ mod tests {
         assert!(pid_alive(std::process::id()));
         assert!(!pid_alive(0));
         assert!(!pid_alive(999_999_999));
+        assert!(!pid_alive(u32::MAX));
         assert_eq!(prune_stale(&loc), 1);
         assert!(read(&loc, "arcade.live").is_ok());
         assert!(read(&loc, "arcade.dead").is_err());

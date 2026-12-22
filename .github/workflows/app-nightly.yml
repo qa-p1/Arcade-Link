@@ -49,9 +49,14 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           ARCADE_UPDATE_SIGNING_KEY: ${{ secrets.ARCADE_UPDATE_SIGNING_KEY }}
+          ARTIFACTS: ${{ inputs.artifacts }}
         run: |
           [ -n "$ARCADE_UPDATE_SIGNING_KEY" ] || { echo "::error::ARCADE_UPDATE_SIGNING_KEY is missing"; exit 1; }
-          gh run download "${{ steps.pick.outputs.run }}" --repo "$GITHUB_REPOSITORY" --pattern "${{ inputs.artifacts }}" --dir raw
+          # `gh` globs have no {a,b} braces, which download-artifact (release.yml) does take: one --pattern for each.
+          list=$(python3 "$ARCADE_LINK_TOOLS/release_flow.py" patterns "$ARTIFACTS")
+          patterns=()
+          while IFS= read -r pattern; do patterns+=(--pattern "$pattern"); done <<< "$list"
+          gh run download "${{ steps.pick.outputs.run }}" --repo "$GITHUB_REPOSITORY" "${patterns[@]}" --dir raw
           # Per-platform artifacts may each carry release metadata; publish writes it again for the whole set.
           mkdir dist && find raw -type f ! -name arcade-release.json ! -name SHA256SUMS.txt ! -name manifest.json \
             ! -name manifest.json.sig -exec mv -t dist {} +

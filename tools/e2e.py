@@ -97,14 +97,13 @@ APPS = {
         "args": ["--background"],
         "build": ["cargo", "build", "--release", "-p", "arcade-find"],
     },
-    # On demand (ARCADE_APP.md on-demand profile): --background starts only the shortcut keeper, which holds no
-    # Link endpoint; peers reach Control through one-shot `--arcade-invoke`.
+    # Tray-resident on Windows and Linux since Control 1.1 (its decision C25): --background serves Link like the
+    # others. An app that really runs on demand would add `"on_demand": True` here.
     "arcade.control": {
         "dir": Path(os.environ.get("ARCADE_CONTROL_REPO", str(LINK.parent / "Arcade-control"))),
         "bin": "target/release/arcade-control",
         "args": ["--background"],
         "build": ["cargo", "build", "--release", "-p", "arcade-control"],
-        "on_demand": True,
     },
     "arcade.clipboard": {
         "dir": CODING / "App dev/Arcade-clipboard",
@@ -127,7 +126,7 @@ FLEET = {**APPS, "arcade.tools": TOOLS}
 # from the paths module (`arcade/tools`); Tools moves its 0.3 folder there.
 TOOLS_DATA = Path("arcade/.local/share/arcade/tools")
 # Protocol IDs, CLI names, source trees/binaries, package globs and tray
-# expectations live together in FLEET. APPS is the eight-peer contract (Control is on demand).
+# expectations live together in FLEET. APPS is the eight-peer contract.
 ARTIFACT_NAMES = {
     "arcade.box": ("Arcade-box", "arcade-box-appimage"),
     "arcade.lens": ("Arcade-lens", "linux-appimage"),

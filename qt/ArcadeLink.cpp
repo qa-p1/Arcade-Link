@@ -760,7 +760,10 @@ QByteArray notificationLine(const QString &method, const QJsonObject &params)
 
 QByteArray responseLine(qint64 id, const QJsonValue &result)
 {
-    return line({{QStringLiteral("v"), ProtocolVersion}, {QStringLiteral("id"), id}, {QStringLiteral("result"), result}});
+    const QByteArray out = line({{QStringLiteral("v"), ProtocolVersion}, {QStringLiteral("id"), id}, {QStringLiteral("result"), result}});
+    // The other side ends a connection at a longer line, so send the error the result is (SPEC §4.2).
+    if (out.size() > MaxLineBytes) return errorLine(id, Error::make(QStringLiteral("too_large"), QStringLiteral("the result is too large"), {}, MaxLineBytes));
+    return out;
 }
 
 QByteArray errorLine(qint64 id, const Error &error)
@@ -1348,7 +1351,12 @@ void Responder::finish(const QJsonObject &result) const
         p.insert(QStringLiteral("status"), QStringLiteral("success"));
         if (!p.contains(QStringLiteral("outputs"))) p.insert(QStringLiteral("outputs"), QJsonArray());
     }
-    if (d->socket) d->socket->write(notificationLine(QStringLiteral("job.done"), p));
+    QByteArray out = notificationLine(QStringLiteral("job.done"), p);
+    if (out.size() > MaxLineBytes)
+        out = notificationLine(QStringLiteral("job.done"),
+                               {{QStringLiteral("job"), d->jobId}, {QStringLiteral("status"), QStringLiteral("error")}, {QStringLiteral("outputs"), QJsonArray()},
+                                {QStringLiteral("error"), Error::make(QStringLiteral("too_large"), QStringLiteral("the result is too large"), {}, MaxLineBytes).toJson()}});
+    if (d->socket) d->socket->write(out);
     if (d->server) d->server->m_jobs.remove(d->jobId);
 }
 
