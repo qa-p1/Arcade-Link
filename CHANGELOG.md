@@ -9,6 +9,8 @@ and versions follow [Semantic Versioning](https://semver.org/).
 
 - **`app-nightly.yml` accepts `{a,b}` artifact globs** like `app-publish.yml` does. `gh run download` knows no braces,
   so Lens' nightly failed every night with "no artifact matches any of the names or patterns provided".
+- **What Look and Shelf do with Control** is described as it works: Control shows how much space a folder takes. The old
+  sentences promised that Storage sends large files to them, which it doesn't.
 - **Ecosystem e2e:** the served test catalog is always newer than the snapshot built into Tools (Tools rightly
   preferred the snapshot and called the test bundle unknown); Control is checked as the tray-resident app it is since
   1.1, with a development build of its own; Tools' cheat-sheet shortcut is checked as rebindable.
