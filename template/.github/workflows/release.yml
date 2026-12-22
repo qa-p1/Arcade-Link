@@ -11,17 +11,17 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: Swatinem/rust-cache@v2
       - run: cargo build --release --locked && packaging/linux/build-appimage.sh
         timeout-minutes: 12
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with: { name: release-linux, path: dist/*.AppImage }
   version:
     runs-on: ubuntu-24.04
     outputs: { version: "${{ steps.v.outputs.version }}" }
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - id: v
         run: |
           v=$(grep -m1 '^version' Cargo.toml | cut -d'"' -f2)
@@ -29,5 +29,5 @@ jobs:
           echo "version=$v" >> "$GITHUB_OUTPUT"
   publish:
     needs: [build, version]
-    uses: qa-p1/Arcade-Link/.github/workflows/app-publish.yml@v1.0.3
-    with: { link-ref: v1.0.3, app: arcade.template, version: "${{ needs.version.outputs.version }}", tag: "${{ inputs.tag }}" }
+    uses: qa-p1/Arcade-Link/.github/workflows/app-publish.yml@v1.5.0
+    with: { link-ref: v1.5.0, app: arcade.template, version: "${{ needs.version.outputs.version }}", tag: "${{ inputs.tag }}" }

@@ -10,7 +10,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: Swatinem/rust-cache@v2
         with: { save-if: "${{ github.ref == 'refs/heads/main' }}" }
       - name: Lint and test
@@ -21,15 +21,15 @@ jobs:
       - name: AppImage
         timeout-minutes: 8
         run: cargo build --release --locked && packaging/linux/build-appimage.sh
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with: { name: release-linux, path: dist/*.AppImage }
   deny:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: EmbarkStudios/cargo-deny-action@v2
   checks:
     needs: build
-    uses: qa-p1/Arcade-Link/.github/workflows/app-checks.yml@v1.0.3
-    with: { link-ref: v1.0.3, artifact: release-linux }
+    uses: qa-p1/Arcade-Link/.github/workflows/app-checks.yml@v1.5.0
+    with: { link-ref: v1.5.0, artifact: release-linux }
