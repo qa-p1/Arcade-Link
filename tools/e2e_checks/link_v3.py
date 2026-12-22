@@ -27,7 +27,9 @@ def every_app_watcher_hands_back_after_crash_and_restart_without_flash(s):
         host.command("exclude find")
         watchers["arcade.find"].expect("own")
         host.command("include find")
-        watchers["arcade.find"].expect("hosted")
+        # The two commands are milliseconds apart, so the settings file's event for the exclusion can arrive after the
+        # inclusion and repeat own, hosted. Read that too, or every later line is matched one change late.
+        watchers["arcade.find"].settle("hosted")
         for watcher in watchers.values():
             watcher.send("link off")
             watcher.expect("own")

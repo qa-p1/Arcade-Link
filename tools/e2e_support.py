@@ -45,6 +45,17 @@ class LinesProcess:
             return
         raise AssertionError(f"tray flashed/closed during grace: {line!r}")
 
+    def settle(self, expected, quiet=.3):
+        """Reads every line until none comes for `quiet` seconds; the last one must be `expected`."""
+        last = None
+        while True:
+            try:
+                last, _ = self.lines.get(timeout=quiet if last else 10)
+            except queue.Empty:
+                break
+            assert last is not None, f"the process ended; stderr: {''.join(self.errors)}"
+        assert last == expected, f"expected to settle on {expected!r}, ended on {last!r}; stderr: {''.join(self.errors)}"
+
     def kill(self):
         if self.process.poll() is None:
             self.process.kill()  # kill -9 on POSIX, only a PID this object owns
